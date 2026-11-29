@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.0]
+
+- Tap or click the forecast panel for a 7-day popup (`forecastPopup`, `forecastPopupSeconds`,
+  `forecastPopupScale`); tap anywhere or press Escape to close.
+- "Rain today" row (`showRainToday`).
+- Lightning now shows strikes today only; the last-hour count was removed.
+- Forecast panel tinted so day tiles stand out; fixed the faint diagonal line on tall cards and the
+  moving shimmer under `reduceMotion`; fixed the card flicker on refresh.
+- README rewritten for first-time setup, with screenshots.
+
 ## [0.2.0]
 
 - Full day (light glass) look: card, text, forecast tiles, temperatures, badges, lightning row and
