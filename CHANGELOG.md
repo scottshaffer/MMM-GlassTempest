@@ -3,7 +3,8 @@
 ## [0.3.0]
 
 - Tap or click the forecast panel for a 7-day popup (`forecastPopup`, `forecastPopupSeconds`,
-  `forecastPopupScale`); tap anywhere or press Escape to close.
+  `forecastPopupScale`), styled like the MMM-GlassClock popups (glass card, accent border, round ✕
+  button); tap ✕, outside the card, or press Escape to close.
 - "Rain today" row (`showRainToday`).
 - Lightning now shows strikes today only; the last-hour count was removed.
 - Forecast panel tinted so day tiles stand out; fixed the faint diagonal line on tall cards and the

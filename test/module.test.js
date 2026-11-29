@@ -352,6 +352,20 @@ test("a tap anywhere on the popup, or Escape, closes it", () => {
   assert.equal(count(), 1, "re-opening never stacks popups");
 });
 
+test("the popup has a round close button; tapping the card itself leaves it open", () => {
+  const { m, body } = withForecast();
+  const open = () => findAll(m.getDom(), (e) => e.classList.contains("forecast"))[0].fire("click");
+  const count = () => body.children.filter((c) => c.classList.contains("gt-popup-overlay")).length;
+
+  open();
+  const overlay = body.children.find((c) => c.classList.contains("gt-popup-overlay"));
+  const card = findAll(overlay, (e) => e.className === "gt-popup-card")[0];
+  card.fire("click", { stopPropagation() {} });
+  assert.equal(count(), 1, "a tap on the card does not close it");
+  findAll(overlay, (e) => e.className === "gt-popup-close")[0].fire("click");
+  assert.equal(count(), 0, "the close button closes it");
+});
+
 test("suspend closes the popup", () => {
   const { m, body } = withForecast();
   findAll(m.getDom(), (e) => e.classList.contains("forecast"))[0].fire("click");

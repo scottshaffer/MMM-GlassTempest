@@ -85,8 +85,9 @@ For more detail set `debug: true` in the module's `config`; it logs every readin
 ## Using it
 
 **Forecast popup.** Tap or click the forecast panel (the small arrow in its title says it's tappable)
-for the next seven days. Tap anywhere, or press Escape, to close; it also closes itself after 30
-seconds. On a Pi touchscreen it covers the whole screen, so a tap on another module only closes it.
+for the next seven days. It looks like the MMM-GlassClock popups. Tap the ✕, tap outside the card, or press Escape to close;
+it also closes itself after 30 seconds. On a Pi touchscreen it covers the whole screen, so a tap on
+another module only closes it.
 
 ![7-day forecast popup](screenshots/popup.jpg)
 

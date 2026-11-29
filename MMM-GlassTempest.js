@@ -958,6 +958,7 @@ Module.register("MMM-GlassTempest", {
 
     const card = document.createElement("div");
     card.className = "gt-popup-card";
+    // Same chrome as the MMM-GlassClock popups: centered bold title, round close button top right.
     const head = document.createElement("div");
     head.className = "gt-popup-head";
     const title = document.createElement("div");
@@ -972,18 +973,22 @@ Module.register("MMM-GlassTempest", {
     }
     card.appendChild(head);
 
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "gt-popup-close";
+    close.setAttribute("aria-label", "Close");
+    close.innerHTML = '<i class="fa fa-xmark"></i>';
+    card.appendChild(close);
+
     const grid = document.createElement("div");
     grid.className = "gt-popup-grid";
     items.forEach((day, idx) => grid.appendChild(this._forecastTile(day, idx, false)));
     card.appendChild(grid);
-
-    const hint = document.createElement("div");
-    hint.className = "gt-popup-hint";
-    hint.textContent = "Tap anywhere to close";
-    card.appendChild(hint);
     overlay.appendChild(card);
 
     overlay.addEventListener("click", () => this._hideForecastPopup());
+    card.addEventListener("click", (e) => e.stopPropagation());
+    close.addEventListener("click", () => this._hideForecastPopup());
     this._popupKeyHandler = (e) => {
       if (e.key === "Escape") this._hideForecastPopup();
     };
@@ -1004,8 +1009,11 @@ Module.register("MMM-GlassTempest", {
     const hasWin = typeof window !== "undefined" && window;
     const vw = (hasWin && window.innerWidth) || 1920;
     const vh = (hasWin && window.innerHeight) || 1080;
-    // Natural (scale 1) size of the card: 880 wide; about 280 tall in one row, 470 in two.
-    const fit = (cols) => Math.min(want, (vw - 32) / (cols === 7 ? 880 : 470), (vh - 32) / (cols === 7 ? 280 : 470));
+    // The tiles scale; the card's chrome (padding, title, close button) is fixed like GlassClock's.
+    // At scale 1 the tiles are 840 wide and ~220 tall in one row (430 x 456 in two rows).
+    const availW = vw * 0.94 - 68;
+    const availH = vh * 0.94 - 170;
+    const fit = (cols) => Math.min(want, availW / (cols === 7 ? 840 : 430), availH / (cols === 7 ? 220 : 456));
     const one = fit(7);
     if (one >= 0.8) return { scale: Math.round(one * 100) / 100, cols: 7 };
     return { scale: Math.max(0.6, Math.round(fit(4) * 100) / 100), cols: 4 };
