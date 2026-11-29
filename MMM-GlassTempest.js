@@ -38,6 +38,7 @@ Module.register("MMM-GlassTempest", {
     forecastDays: 3, // 1-5 days on the card
     forecastPopup: true, // tap/click the forecast panel for the full 7-day forecast
     forecastPopupSeconds: 30, // popup closes itself after this long; 0 = stay until dismissed
+    forecastPopupScale: 2, // popup size multiplier (1 = compact); shrinks itself to fit a small screen
 
     // Notifications other modules can listen to (names kept compatible with MMM-AmbientWeather)
     weatherNotification: "AMBIENT_WEATHER_DATA",
@@ -948,6 +949,9 @@ Module.register("MMM-GlassTempest", {
     if (this.reduceMotion || !this.enableLottie) classes.push("gt-reduced");
     const overlay = document.createElement("div");
     overlay.className = classes.join(" ");
+    const { scale, cols } = this._popupLayout();
+    overlay.style.setProperty("--gt-ps", String(scale));
+    overlay.style.setProperty("--gt-cols", String(cols));
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", `${items.length}-day forecast`);
@@ -991,6 +995,20 @@ Module.register("MMM-GlassTempest", {
     if (Number.isFinite(secs) && secs > 0) {
       this.forecastPopupTimer = setTimeout(() => this._hideForecastPopup(), secs * 1000);
     }
+  },
+
+  // Popup size: forecastPopupScale, shrunk so the seven tiles fit the screen. On a very narrow
+  // screen it switches to two rows (4 + 3 tiles) instead of getting too small to read.
+  _popupLayout() {
+    const want = Math.min(3, Math.max(0.5, Number(this.config.forecastPopupScale) || 2));
+    const hasWin = typeof window !== "undefined" && window;
+    const vw = (hasWin && window.innerWidth) || 1920;
+    const vh = (hasWin && window.innerHeight) || 1080;
+    // Natural (scale 1) size of the card: 880 wide; about 280 tall in one row, 470 in two.
+    const fit = (cols) => Math.min(want, (vw - 32) / (cols === 7 ? 880 : 470), (vh - 32) / (cols === 7 ? 280 : 470));
+    const one = fit(7);
+    if (one >= 0.8) return { scale: Math.round(one * 100) / 100, cols: 7 };
+    return { scale: Math.max(0.6, Math.round(fit(4) * 100) / 100), cols: 4 };
   },
 
   _hideForecastPopup() {

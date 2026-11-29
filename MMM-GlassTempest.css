@@ -814,7 +814,7 @@ body.mm-day .MMM-GlassTempest .forecast-interactive:active,
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: calc(16px * var(--gt-ps, 1));
   background: rgba(2, 6, 23, 0.58);
   color: #e8edf3;
   font-family: "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", -apple-system, system-ui, sans-serif;
@@ -826,17 +826,17 @@ body.mm-day .MMM-GlassTempest .forecast-interactive:active,
 
 .gt-popup-card {
   box-sizing: border-box;
-  width: min(880px, 100%);
+  width: min(calc(880px * var(--gt-ps, 1)), 100%);
   max-height: 100%;
-  overflow: hidden;
-  padding: 18px 20px 14px;
-  border-radius: 22px;
+  overflow: auto;
+  padding: calc(18px * var(--gt-ps, 1)) calc(20px * var(--gt-ps, 1)) calc(14px * var(--gt-ps, 1));
+  border-radius: calc(22px * var(--gt-ps, 1));
   border: 1px solid rgba(255, 255, 255, 0.22);
   background:
     radial-gradient(120% 90% at 0% 0%, rgba(56, 189, 248, 0.2), transparent 60%),
     radial-gradient(120% 90% at 100% 100%, rgba(167, 139, 250, 0.18), transparent 60%),
     rgba(14, 22, 48, 0.9);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: 0 calc(24px * var(--gt-ps, 1)) calc(60px * var(--gt-ps, 1)) rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(14px);
 }
 
@@ -844,17 +844,17 @@ body.mm-day .MMM-GlassTempest .forecast-interactive:active,
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: calc(12px * var(--gt-ps, 1));
+  margin-bottom: calc(12px * var(--gt-ps, 1));
 }
 
 .gt-popup-title {
-  font-size: 18px;
+  font-size: calc(18px * var(--gt-ps, 1));
   font-weight: 700;
 }
 
 .gt-popup-where {
-  font-size: 13px;
+  font-size: calc(13px * var(--gt-ps, 1));
   opacity: 0.7;
 }
 
@@ -862,40 +862,46 @@ body.mm-day .MMM-GlassTempest .forecast-interactive:active,
    look the same as the 3-day panel. */
 .gt-popup-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(var(--gt-cols, 7), minmax(0, 1fr));
+  gap: calc(8px * var(--gt-ps, 1));
 }
 
 .gt-popup-grid .forecast-day {
-  padding: 12px 6px;
-  gap: 5px;
+  padding: calc(12px * var(--gt-ps, 1)) calc(6px * var(--gt-ps, 1));
+  gap: calc(5px * var(--gt-ps, 1));
+  border-radius: calc(10px * var(--gt-ps, 1));
 }
 
 .gt-popup-grid .forecast-name {
-  font-size: 14px;
+  font-size: calc(14px * var(--gt-ps, 1));
 }
 
 .gt-popup-grid .forecast-temps {
-  font-size: 15px;
+  font-size: calc(15px * var(--gt-ps, 1));
+  gap: calc(4px * var(--gt-ps, 1));
 }
 
 .gt-popup-grid .forecast-text {
-  font-size: 12px;
+  font-size: calc(12px * var(--gt-ps, 1));
 }
 
 .gt-popup-grid .forecast-precip {
-  font-size: 12px;
+  font-size: calc(12px * var(--gt-ps, 1));
 }
 
-@media (max-width: 760px) {
-  .gt-popup-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.gt-popup-grid .forecast-icon {
+  width: calc(42px * var(--gt-ps, 1));
+  height: calc(42px * var(--gt-ps, 1));
+  flex-basis: calc(42px * var(--gt-ps, 1));
+}
+
+.gt-popup-grid .forecast-static-icon {
+  font-size: calc(28px * var(--gt-ps, 1));
 }
 
 .gt-popup-hint {
-  margin-top: 8px;
-  font-size: 12px;
+  margin-top: calc(8px * var(--gt-ps, 1));
+  font-size: calc(12px * var(--gt-ps, 1));
   text-align: center;
   opacity: 0.55;
 }
@@ -946,7 +952,7 @@ body.mm-day .MMM-GlassTempest .forecast-interactive:active,
   background:
     radial-gradient(120% 90% at 0% 0%, rgba(56, 189, 248, 0.18), transparent 60%),
     rgba(238, 244, 252, 0.94);
-  box-shadow: 0 24px 60px rgba(20, 30, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: 0 calc(24px * var(--gt-ps, 1)) calc(60px * var(--gt-ps, 1)) rgba(20, 30, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .gt-popup-overlay.gt-light .forecast-day {

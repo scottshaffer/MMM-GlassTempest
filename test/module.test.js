@@ -92,7 +92,7 @@ function setup(overrides = {}) {
   });
   m.start();
   m.isDomReady = true;
-  return { m, sent, notes, body, doc: sandbox.document };
+  return { m, sent, notes, body, doc: sandbox.document, sandbox };
 }
 
 function text(el) {
@@ -373,4 +373,32 @@ test("the popup is light in day mode, so its icons and text are dark like the ca
   themed.body.classList.add("mm-day");
   findAll(themed.m.getDom(), (e) => e.classList.contains("forecast"))[0].fire("click");
   assert.ok(themed.body.children.find((c) => c.classList.contains("gt-popup-overlay")).classList.contains("gt-light"));
+});
+
+const layout = (m) => {
+  const { scale, cols } = m._popupLayout();
+  return [scale, cols]; // plain array: objects built in the vm sandbox fail strict deepEqual
+};
+
+test("the popup is 2x by default and shrinks to fit a smaller screen", () => {
+  const { m, sandbox } = setup();
+  assert.deepEqual(layout(m), [2, 7], "no window: assumes 1920x1080");
+
+  sandbox.window = { innerWidth: 1920, innerHeight: 1080 };
+  assert.deepEqual(layout(m), [2, 7]);
+
+  sandbox.window = { innerWidth: 1366, innerHeight: 768 };
+  const [scale, cols] = layout(m);
+  assert.equal(cols, 7);
+  assert.ok(scale > 1.4 && scale < 1.6, `scaled to fit: ${scale}`);
+
+  sandbox.window = { innerWidth: 500, innerHeight: 900 };
+  assert.equal(layout(m)[1], 4, "a very narrow screen uses two rows");
+});
+
+test("forecastPopupScale sets the popup size, capped at 3", () => {
+  assert.deepEqual(layout(setup({ forecastPopupScale: 1 }).m), [1, 7]);
+  const { m, sandbox } = setup({ forecastPopupScale: 99 });
+  sandbox.window = { innerWidth: 4000, innerHeight: 3000 };
+  assert.equal(layout(m)[0], 3);
 });

@@ -93,6 +93,7 @@ If the card shows "No observations received from Tempest device", the `deviceId`
 | `units` | `"imperial"` | `"imperial"` (°F, mph, inHg) or `"metric"` (°C, km/h, hPa) |
 | `forecastDays` | `3` | Forecast days shown on the card (1-5) |
 | `forecastPopup` | `true` | Tap or click the forecast panel to open a 7-day forecast; tap anywhere (or press Escape) to close it |
+| `forecastPopupScale` | `2` | Popup size multiplier (`1` = compact, `2` = twice as large). It shrinks itself on a smaller screen so all seven days still fit |
 | `forecastPopupSeconds` | `30` | The popup closes itself after this many seconds; `0` keeps it open until dismissed |
 | `showForecast` | `true` | Show the forecast panel |
 | `showForecastPrecip` | `true` | Chance of precipitation under each forecast day |
