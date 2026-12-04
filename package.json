@@ -1,6 +1,6 @@
 {
   "name": "mmm-glasstempest",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "MagicMirror liquid-glass weather card fed by a WeatherFlow Tempest station: live observations, Tempest forecast, lightning alerts and animated Lottie icons.",
   "repository": {
     "type": "git",

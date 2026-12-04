@@ -999,3 +999,365 @@ body.mm-day .MMM-GlassTempest .forecast-interactive:active,
   color: #0284c7;
   opacity: 1;
 }
+
+/* =====================================================================================
+   Window layout (layout: "window")
+   The day's weather seen through a window, a liquid glass temperature plate with a trend graph,
+   then humidity with the forecast, a row of readings and the forecast days.
+   ===================================================================================== */
+
+.MMM-GlassTempest.gt-window {
+  gap: 12px;
+  align-items: stretch;
+}
+
+.gtw-window {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 348 / 196;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #1b2436;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.gtw-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.gtw-loc,
+.gtw-sun {
+  position: absolute;
+  top: 9px;
+  font-size: 12px;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.gtw-loc {
+  left: 14px;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.gtw-sun {
+  right: 14px;
+  font-weight: 500;
+}
+
+/* Fog by day is a light picture: dark labels read better on it. */
+.gtw-day.gtw-scene-fog .gtw-loc,
+.gtw-day.gtw-scene-fog .gtw-sun {
+  color: #1f2a33;
+  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.5);
+}
+
+/* The liquid glass plate */
+.gtw-plate {
+  position: absolute;
+  left: 4%;
+  top: 15%;
+  width: 59%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05));
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 10px 24px rgba(0, 12, 48, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.gtw-plate > * {
+  position: relative;
+}
+
+.gtw-plate > .gtw-shine {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.2) 35%, rgba(255, 255, 255, 0) 60%);
+  transform: rotate(8deg);
+  pointer-events: none;
+}
+
+.gtw-plate-top,
+.gtw-plate-bot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.gtw-plate-top {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  color: rgba(233, 237, 245, 0.85);
+}
+
+.gtw-plate-bot {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(233, 237, 245, 0.85);
+}
+
+.gtw-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.gtw-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7dffb0;
+  box-shadow: 0 0 6px rgba(125, 255, 176, 0.8);
+}
+
+.gtw-offline .gtw-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.8);
+}
+
+.gtw-temp {
+  font-size: 60px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.25);
+}
+
+.gtw-trend {
+  display: block;
+  width: 100%;
+  height: 24px;
+  overflow: visible;
+}
+
+.gtw-trend polyline {
+  fill: none;
+  stroke: #eaf6ff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.gtw-trend circle {
+  fill: #fff;
+}
+
+.gtw-trend-wait {
+  height: 24px;
+  line-height: 24px;
+  font-size: 11px;
+  color: rgba(233, 237, 245, 0.7);
+}
+
+.gtw-badges {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.gtw-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: #fff;
+  background: rgba(14, 116, 144, 0.75);
+}
+
+.gtw-badge-lightning {
+  background: rgba(202, 138, 4, 0.85);
+}
+
+/* Humidity and the day's forecast */
+.gtw-info {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.gtw-hum {
+  flex-shrink: 0;
+  min-width: 92px;
+}
+
+.gtw-hum-val {
+  font-size: 44px;
+  font-weight: 650;
+  line-height: 1;
+  color: #8fe0f0;
+}
+
+.gtw-hum-sub {
+  margin-top: 4px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #b8c2d3;
+}
+
+.gtw-today {
+  flex: 1;
+  min-width: 0;
+}
+
+.gtw-today-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #8fe0f0;
+}
+
+.gtw-today-text {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #e9edf5;
+}
+
+/* Readings row */
+.gtw-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  font-size: 13px;
+  color: #b8c2d3;
+  white-space: nowrap;
+}
+
+.gtw-stats b {
+  color: #fff;
+  font-weight: 650;
+}
+
+.gtw-stats .gtw-strikes-active,
+.gtw-stats .gtw-strikes-active b {
+  color: #fcd34d;
+}
+
+/* Forecast days */
+.gtw-forecast {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.gtw-fc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  height: 18px;
+}
+
+.gtw-fc-name {
+  width: 40px;
+  font-weight: 600;
+  color: #d3dae6;
+}
+
+.gtw-fc-lo,
+.gtw-fc-hi {
+  width: 28px;
+}
+
+.gtw-fc-lo {
+  text-align: right;
+  color: #9cc4ff;
+}
+
+.gtw-fc-hi {
+  color: #f5c88a;
+}
+
+.gtw-fc-bar {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.gtw-fc-bar > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: #f5b86a;
+}
+
+.gtw-fc-pop {
+  width: 34px;
+  text-align: right;
+  color: #8fe0f0;
+}
+
+/* Day mode (light glass card). The window and its plate stay as they are: they sit on a picture. */
+.MMM-GlassTempest.gt-light .gtw-hum-val,
+.MMM-GlassTempest.gt-light .gtw-today-label,
+.MMM-GlassTempest.gt-light .gtw-fc-pop {
+  color: #0e7490;
+}
+
+.MMM-GlassTempest.gt-light .gtw-hum-sub,
+.MMM-GlassTempest.gt-light .gtw-stats {
+  color: #475569;
+}
+
+.MMM-GlassTempest.gt-light .gtw-today-text,
+.MMM-GlassTempest.gt-light .gtw-stats b,
+.MMM-GlassTempest.gt-light .gtw-fc-name {
+  color: #1e293b;
+}
+
+.MMM-GlassTempest.gt-light .gtw-stats,
+.MMM-GlassTempest.gt-light .gtw-forecast {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.MMM-GlassTempest.gt-light .gtw-fc-lo {
+  color: #1d4ed8;
+}
+
+.MMM-GlassTempest.gt-light .gtw-fc-hi {
+  color: #b45309;
+}
+
+.MMM-GlassTempest.gt-light .gtw-fc-bar {
+  background: rgba(15, 23, 42, 0.12);
+}
+
+.MMM-GlassTempest.gt-light .gtw-stats .gtw-strikes-active,
+.MMM-GlassTempest.gt-light .gtw-stats .gtw-strikes-active b {
+  color: #a16207;
+}

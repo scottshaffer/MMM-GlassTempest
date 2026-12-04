@@ -15,6 +15,7 @@ const Log = require("logger");
 
 const WS_URL = "wss://ws.weatherflow.com/swd/data";
 const FORECAST_URL = "https://swd.weatherflow.com/swd/rest/better_forecast";
+const HISTORY_URL = "https://swd.weatherflow.com/swd/rest/observations/device";
 const MINUTE = 60 * 1000;
 const MPS_TO_MPH = 2.236936;
 const MB_TO_INHG = 0.0295299830714;
@@ -22,6 +23,7 @@ const KM_TO_MI = 0.621371192;
 const ERROR_THROTTLE_MS = 5 * MINUTE;
 const FORECAST_TIMEOUT_MS = 15 * 1000;
 const MAX_FORECAST_DAYS = 7;
+const TREND_BUCKET_MS = 10 * MINUTE; // the trend graph gets one averaged point per bucket
 
 function num(v) {
   if (v === null || v === undefined || v === "") return null;
@@ -60,6 +62,8 @@ module.exports = NodeHelper.create({
     this.lastStrikeLogged = 0;
     this.lastStrike = null; // { t, mi }
     this.strikeSeeded = false;
+    this.tempLog = []; // { t, f } per observation, last trendHours (window layout's trend graph)
+    this.historyFetched = 0;
   },
 
   stop() {
@@ -94,8 +98,12 @@ module.exports = NodeHelper.create({
     this._emit();
 
     this._fetchForecast();
+    this._fetchHistory();
     const interval = Math.max(MINUTE, num(c.updateInterval) || 5 * MINUTE);
-    this.forecastTimer = setInterval(() => this._fetchForecast(), interval);
+    this.forecastTimer = setInterval(() => {
+      this._fetchForecast();
+      if (this.tempLog.length < 3) this._fetchHistory(); // the first history request failed
+    }, interval);
 
     this._connect();
     const watchdog = Math.max(5000, num(c.watchdogInterval) || 30 * 1000);
@@ -284,7 +292,91 @@ module.exports = NodeHelper.create({
     }
     this.strikeLog = this.strikeLog.filter((s) => s.t > o.time - 24 * 60 * MINUTE);
 
+    this._logTemp(o);
     this._emit();
+  },
+
+  // ---- temperature trend -------------------------------------------------------------------
+
+  _trendMs() {
+    const c = this.config || {};
+    if (!c.trend) return 0;
+    const hours = Math.min(24, Math.max(1, num(c.trendHours) || 6));
+    return hours * 60 * MINUTE;
+  },
+
+  _logTemp(o) {
+    const span = this._trendMs();
+    if (!span || !o || o.tempC === null) return;
+    const last = this.tempLog[this.tempLog.length - 1];
+    if (!last || o.time > last.t) this.tempLog.push({ t: o.time, f: (o.tempC * 9) / 5 + 32 });
+    this.tempLog = this.tempLog.filter((x) => x.t > o.time - span);
+  },
+
+  // After a restart the log is empty: fill it from the station's stored observations so the
+  // graph is complete straight away instead of growing for hours.
+  _fetchHistory() {
+    const c = this.config;
+    const span = this._trendMs();
+    if (!span || !c || !c.token || !c.deviceId) return;
+    if (Date.now() - this.historyFetched < 10 * MINUTE) return;
+    this.historyFetched = Date.now();
+    const generation = this.generation;
+    const end = Math.floor(Date.now() / 1000);
+    const start = end - Math.floor(span / 1000);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), FORECAST_TIMEOUT_MS);
+    const url =
+      `${HISTORY_URL}/${encodeURIComponent(c.deviceId)}?time_start=${start}&time_end=${end}` +
+      `&token=${encodeURIComponent(c.token)}`;
+    fetch(url, { signal: controller.signal, cache: "no-store" })
+      .then((res) => {
+        if (!res.ok) throw new Error(`WeatherFlow observations returned HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        if (generation !== this.generation) return;
+        this._mergeHistory(data && data.obs);
+        this._emit();
+      })
+      .catch((err) => {
+        if (generation !== this.generation) return;
+        Log.warn(`[${this.name}] Trend history unavailable: ${err && err.message}`);
+      })
+      .finally(() => clearTimeout(timeout));
+  },
+
+  _mergeHistory(rows) {
+    if (!Array.isArray(rows)) return;
+    const seen = new Set(this.tempLog.map((x) => x.t));
+    for (const row of rows) {
+      const o = this._parseObservation(row);
+      if (o && !seen.has(o.time)) {
+        seen.add(o.time);
+        this.tempLog.push({ t: o.time, f: (o.tempC * 9) / 5 + 32 });
+      }
+    }
+    this.tempLog.sort((a, b) => a.t - b.t);
+    const newest = this.tempLog.length ? this.tempLog[this.tempLog.length - 1].t : Date.now();
+    this.tempLog = this.tempLog.filter((x) => x.t > newest - this._trendMs());
+  },
+
+  // One averaged point per 10 minutes, plus the latest reading so the line ends at "now".
+  _trendPoints() {
+    if (!this.tempLog.length) return [];
+    const buckets = new Map();
+    for (const x of this.tempLog) {
+      const k = Math.floor(x.t / TREND_BUCKET_MS);
+      const b = buckets.get(k) || { t: 0, f: 0, n: 0 };
+      b.t += x.t;
+      b.f += x.f;
+      b.n += 1;
+      buckets.set(k, b);
+    }
+    const pts = [...buckets.values()].map((b) => ({ t: Math.round(b.t / b.n), f: Math.round((b.f / b.n) * 10) / 10 }));
+    const last = this.tempLog[this.tempLog.length - 1];
+    pts[pts.length - 1] = { t: last.t, f: Math.round(last.f * 10) / 10 };
+    return pts;
   },
 
   // ---- Better Forecast REST ----------------------------------------------------------------
@@ -515,6 +607,7 @@ module.exports = NodeHelper.create({
       p.lightning_time = this.lastStrike.t;
       if (this.lastStrike.mi !== null) p.lightning_distance = this.lastStrike.mi;
     }
+    if (this._trendMs()) p.tempTrend = this._trendPoints();
     return p;
   },
 

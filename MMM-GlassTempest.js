@@ -13,6 +13,8 @@ Module.register("MMM-GlassTempest", {
 
     title: "Home Weather",
     units: "imperial",
+    layout: "classic", // "classic" (icon card) | "window" (forecast scene, glass temperature plate, trend graph)
+    trendHours: 6, // window layout: hours of temperature history in the trend graph (1-24)
     debug: false, // log every data payload from the helper
 
     // connection tuning
@@ -151,7 +153,9 @@ Module.register("MMM-GlassTempest", {
       observationTimeout: this.config.observationTimeout,
       initialConnectionTimeout: this.config.initialConnectionTimeout,
       watchdogInterval: this.config.watchdogInterval,
-      maxReconnectDelay: this.config.maxReconnectDelay
+      maxReconnectDelay: this.config.maxReconnectDelay,
+      trend: this._isWindowLayout(),
+      trendHours: this.config.trendHours
     });
 
     this.isDay = this._computeIsDay(new Date());
@@ -1063,6 +1067,233 @@ Module.register("MMM-GlassTempest", {
     return this.config.animateIcons && !forceReduce;
   },
 
+  // ---- window layout ----------------------------------------------------------------------
+  //
+  // A picture of the day's weather as seen through a window, with the temperature on a liquid
+  // glass plate (reading, temperature trend graph, feels-like, chance of rain), humidity and the
+  // day's forecast under it, a row of station readings and the forecast days.
+
+  _isWindowLayout() {
+    return String(this.config.layout || "classic").toLowerCase() === "window";
+  },
+
+  // Scene pictures ship for these conditions; the rest map to the nearest one.
+  _sceneCondition(cond) {
+    const map = {
+      clear: "clear",
+      partly_cloudy: "partly_cloudy",
+      cloud: "cloud",
+      rain: "rain",
+      thunderstorm: "thunderstorm",
+      fog: "fog",
+      snow: "snow",
+      sleet: "snow",
+      freezing_rain: "snow"
+    };
+    return map[cond] || "partly_cloudy";
+  },
+
+  // Daytime: the picture shows today's forecast (what the day will be like). Night: what it is
+  // like now. Rain, snow or fog the station is measuring always wins.
+  _windowScene(d, isDay) {
+    const measured = this._measuredCondition(d);
+    let cond = measured;
+    if (!cond && isDay) cond = this.forecast && this.forecast[0] && this.forecast[0].cond;
+    if (!cond) cond = this._currentCondition(d);
+    return this._sceneCondition(cond);
+  },
+
+  // After sunset the useful forecast is tomorrow's.
+  _windowForecastDay(isDay) {
+    const days = this.forecast || [];
+    if (!isDay && days[1]) return { day: days[1], label: "Tomorrow" };
+    return days[0] ? { day: days[0], label: "Today" } : null;
+  },
+
+  _windowForecastText(day) {
+    if (!day) return "";
+    const parts = [];
+    if (day.phrase) parts.push(`${day.phrase}.`);
+    const hi = typeof day.high === "number" ? `${Math.round(day.high)}°` : null;
+    const lo = typeof day.low === "number" ? `${Math.round(day.low)}°` : null;
+    if (hi && lo) parts.push(`High ${hi}, low ${lo}.`);
+    else if (hi) parts.push(`High ${hi}.`);
+    if (typeof day.precip === "number") parts.push(`${Math.round(day.precip)}% chance of rain.`);
+    return parts.join(" ");
+  },
+
+  // Polyline points for the trend graph, 180 x 24 units, oldest on the left.
+  _trendSvg(points) {
+    const pts = (Array.isArray(points) ? points : [])
+      .map((p) => ({ t: Number(p && p.t), v: this._temp(p && p.f) }))
+      .filter((p) => Number.isFinite(p.t) && typeof p.v === "number");
+    if (pts.length < 2) return null;
+    const t0 = pts[0].t;
+    const t1 = pts[pts.length - 1].t;
+    if (!(t1 > t0)) return null;
+    let lo = Math.min(...pts.map((p) => p.v));
+    let hi = Math.max(...pts.map((p) => p.v));
+    // A nearly flat day should look nearly flat, not like a cliff.
+    const minSpan = this.config.units === "metric" ? 1 : 2;
+    if (hi - lo < minSpan) {
+      const mid = (hi + lo) / 2;
+      lo = mid - minSpan / 2;
+      hi = mid + minSpan / 2;
+    }
+    const xy = pts.map((p) => {
+      const x = ((p.t - t0) / (t1 - t0)) * 174 + 2;
+      const y = 21 - ((p.v - lo) / (hi - lo)) * 18;
+      return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+    });
+    const end = xy[xy.length - 1];
+    return `<svg class="gtw-trend" viewBox="0 0 180 24" aria-hidden="true">` +
+      `<polyline points="${xy.map((p) => p.join(",")).join(" ")}"></polyline>` +
+      `<circle cx="${end[0]}" cy="${end[1]}" r="3"></circle></svg>`;
+  },
+
+  _windowStats(d) {
+    const out = [];
+    const speed = this._windSpeed(d.windspeedmph);
+    if (speed !== null) {
+      const dir = typeof d.winddir === "number" ? `${this._windDirText(d.winddir)} ` : "";
+      out.push(`<span><b>${this._esc(dir)}${Math.round(speed)}</b> ${this._windUnit()}</span>`);
+    }
+    const pressure = this._extractPressure(d);
+    if (this.config.showBarometer && pressure) {
+      const trend = d.pressureTrend || this.pressureTrend?.trend;
+      const arrow = trend === "rising" ? " ↑" : trend === "falling" ? " ↓" : trend === "steady" ? " →" : "";
+      const digits = pressure.unit === "hPa" ? 0 : 2;
+      out.push(`<span><b>${pressure.value.toFixed(digits)}</b>${arrow}</span>`);
+    }
+    if (this.config.showUV && typeof d.uv === "number") {
+      out.push(`<span>UV <b>${Math.round(d.uv)}</b></span>`);
+    }
+    if (this.config.showRainToday) {
+      const rain = this._rainToday(d);
+      if (rain) {
+        const unit = rain.unit === "in" ? "″" : ` ${rain.unit}`;
+        out.push(`<span><b>${rain.value.toFixed(rain.digits)}</b>${unit}</span>`);
+      }
+    }
+    const mode = this.lightningCfg.show;
+    const strikes = this._num(d.lightning_day);
+    if (mode !== "never" && strikes !== null && (mode !== "auto" || strikes > 0)) {
+      const active = this._lightningActive(this._lightningTimeMs(d.lightning_time), this._stationNow(d));
+      out.push(`<span class="${active ? "gtw-strikes-active" : ""}"><b>${strikes}</b> ${strikes === 1 ? "strike" : "strikes"}</span>`);
+    }
+    return out.join("");
+  },
+
+  _windowForecastRows(items) {
+    const his = items.map((x) => x.high).filter((v) => typeof v === "number");
+    const los = items.map((x) => x.low).filter((v) => typeof v === "number");
+    if (!his.length || !los.length) return "";
+    const lo = Math.min(...los);
+    const hi = Math.max(...his);
+    const span = Math.max(1, hi - lo);
+    return items.map((day, i) => {
+      const name = i === 0 ? "Today" : day.date ? new Date(day.date).toLocaleDateString([], { weekday: "short" }) : "";
+      const dlo = typeof day.low === "number" ? day.low : lo;
+      const dhi = typeof day.high === "number" ? day.high : hi;
+      const left = Math.round(((dlo - lo) / span) * 100);
+      const width = Math.max(4, Math.round(((dhi - dlo) / span) * 100));
+      const precip = this.config.showForecastPrecip && typeof day.precip === "number" ? `${Math.round(day.precip)}%` : "";
+      return `<div class="gtw-fc-row">` +
+        `<span class="gtw-fc-name">${this._esc(name)}</span>` +
+        `<span class="gtw-fc-lo">${Math.round(dlo)}°</span>` +
+        `<span class="gtw-fc-bar"><span style="left:${left}%;width:${width}%"></span></span>` +
+        `<span class="gtw-fc-hi">${Math.round(dhi)}°</span>` +
+        `<span class="gtw-fc-pop">${precip}</span></div>`;
+    }).join("");
+  },
+
+  _buildWindowLayout(wrapper, d) {
+    const isDay = this.isDay === true || this.isDay === false ? this.isDay : this._isDay(d);
+    const scene = this._windowScene(d, isDay);
+    const fc = this._windowForecastDay(isDay);
+    const temp = this._temp(d.tempf);
+    const feels = this._temp(d.feelsLike);
+    const dew = this._temp(d.dewPoint);
+    const obsTime = d.dateutc ? new Date(d.dateutc) : null;
+    const timeText = obsTime && !isNaN(obsTime)
+      ? obsTime.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "")
+      : "";
+    const status = this.offline
+      ? `<span class="gtw-live gtw-offline"><span class="gtw-dot"></span>OFFLINE ${this._esc(timeText)}</span>`
+      : `<span class="gtw-live"><span class="gtw-dot"></span>LIVE ${this._esc(timeText)}</span>`;
+    const trend = this._trendSvg(d.tempTrend) || `<div class="gtw-trend-wait">Trend building…</div>`;
+    const rainChance = fc && typeof fc.day.precip === "number" ? `Rain ${Math.round(fc.day.precip)}%` : "";
+
+    const win = document.createElement("div");
+    win.className = `gtw-window gtw-scene-${scene} gtw-${isDay ? "day" : "night"}`;
+    let sun = "";
+    if (this.config.showSunTimes && d.sunrise && d.sunset) {
+      sun = `<div class="gtw-sun">↑ ${this._esc(this._formatTimeIso(d.sunrise))} · ↓ ${this._esc(this._formatTimeIso(d.sunset))}</div>`;
+    }
+    const badges = [];
+    if (d.hourlyrainin > 0) badges.push(`<span class="gtw-badge gtw-badge-rain">RAIN DETECTED</span>`);
+    if (this.lightningCfg.show !== "never" &&
+        this._lightningActive(this._lightningTimeMs(d.lightning_time), this._stationNow(d))) {
+      badges.push(`<span class="gtw-badge gtw-badge-lightning">LIGHTNING NEARBY</span>`);
+    }
+    win.innerHTML = `
+      <img class="gtw-img" src="${this.file(`scenes/${scene}-${isDay ? "day" : "night"}.jpg`)}" alt="">
+      ${this.config.title ? `<div class="gtw-loc">${this._esc(this.config.title)}</div>` : ""}
+      ${sun}
+      <div class="gtw-plate">
+        <div class="gtw-shine"></div>
+        <div class="gtw-plate-top"><span>OUTDOOR</span>${status}</div>
+        <div class="gtw-temp">${temp !== null ? temp.toFixed(1) : "–"}°</div>
+        ${trend}
+        <div class="gtw-plate-bot"><span>${feels !== null ? `Feels ${Math.round(feels)}°` : ""}</span><span>${rainChance}</span></div>
+      </div>
+      ${badges.length ? `<div class="gtw-badges">${badges.join("")}</div>` : ""}`;
+    wrapper.appendChild(win);
+
+    const info = document.createElement("div");
+    info.className = "gtw-info";
+    const hum = typeof d.humidity === "number" ? `${Math.round(d.humidity)}%` : "–";
+    info.innerHTML = `
+      <div class="gtw-hum">
+        <div class="gtw-hum-val">${hum}</div>
+        <div class="gtw-hum-sub">humidity${dew !== null ? ` · dew ${Math.round(dew)}°` : ""}</div>
+      </div>
+      <div class="gtw-today">
+        <div class="gtw-today-label">${fc ? this._esc(`${fc.label}${fc.day.phrase ? ` · ${fc.day.phrase}` : ""}`) : "Forecast"}</div>
+        <div class="gtw-today-text">${fc ? this._esc(this._windowForecastText(fc.day)) : "Waiting for the forecast…"}</div>
+      </div>`;
+    wrapper.appendChild(info);
+
+    const stats = this._windowStats(d);
+    if (stats) {
+      const row = document.createElement("div");
+      row.className = "gtw-stats";
+      row.innerHTML = stats;
+      wrapper.appendChild(row);
+    }
+
+    const items = (this.forecast || []).slice(0, this._forecastDays());
+    if (this.config.showForecast && items.length) {
+      const fcEl = document.createElement("div");
+      fcEl.className = "gtw-forecast";
+      fcEl.innerHTML = this._windowForecastRows(items);
+      if (this.config.forecastPopup) {
+        fcEl.classList.add("forecast-interactive");
+        fcEl.setAttribute("role", "button");
+        fcEl.setAttribute("tabindex", "0");
+        fcEl.setAttribute("aria-label", "Show the 7-day forecast");
+        fcEl.addEventListener("click", () => this._showForecastPopup());
+        fcEl.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            this._showForecastPopup();
+          }
+        });
+      }
+      wrapper.appendChild(fcEl);
+    }
+  },
+
   getDom() {
     // New render generation; old players stay alive until their (visible) tree is swapped out.
     this._beginRender();
@@ -1078,8 +1309,11 @@ Module.register("MMM-GlassTempest", {
     if (this.reduceMotion) wrapper.classList.add("gt-reduced");
     if (this.isDay) wrapper.classList.add("gt-light");
     this.cardEl = wrapper;
+    // The window layout puts the title inside the scene, so the card's title row is left out.
+    const windowLayout = this._isWindowLayout() && this.loaded && !!this.weatherData;
+    if (windowLayout) wrapper.classList.add("gt-window");
 
-    if (this.config.title) {
+    if (this.config.title && !windowLayout) {
       const titleEl = document.createElement("div");
       titleEl.className = "gt-title";
       titleEl.textContent = this.config.title;
@@ -1119,6 +1353,11 @@ Module.register("MMM-GlassTempest", {
     }
 
     const d = this.weatherData;
+    if (windowLayout) {
+      this._buildWindowLayout(wrapper, d);
+      this._startAnimations(); // no players in this layout; reaps any from a classic render
+      return wrapper;
+    }
     const tempUnit = this.config.units === "metric" ? "C" : "F";
     const feelsConverted = this._temp(d.feelsLike);
     const feels = feelsConverted !== null

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0]
+
+- New `layout: "window"`: a picture of the day's weather through a window (7 conditions, day and night),
+  the temperature on a liquid-glass plate with a live/offline dot, feels-like and chance of rain, and a
+  temperature trend graph (`trendHours`, default 6) filled from the station's stored observations after
+  a restart. Under it: humidity and dew point beside the day's forecast in words (tomorrow's after
+  sunset), a readings row and forecast bars; tap for the 7-day popup.
+
 ## [0.3.0]
 
 - Tap or click the forecast panel for a 7-day popup (`forecastPopup`, `forecastPopupSeconds`,

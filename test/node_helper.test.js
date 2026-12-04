@@ -176,3 +176,36 @@ test("the helper sends every forecast day regardless of forecastDays (the card s
   helper._onForecast(restData());
   assert.equal(last("TEMPEST_FORECAST").p.forecast.length, 2);
 });
+
+test("window layout: live readings build a 10-minute temperature trend", () => {
+  const { helper } = makeHelper();
+  helper.config.trend = true;
+  helper.config.trendHours = 2;
+  const start = Math.floor(Date.now() / 1000) - 90 * 60;
+  for (let i = 0; i <= 90; i += 1) helper._onObservation(obs({ time: start + i * 60, tempC: 20 + i / 90 }));
+  const pts = helper._buildPayload().tempTrend;
+  assert.ok(pts.length >= 9 && pts.length <= 11, `got ${pts.length} points`);
+  assert.equal(pts[pts.length - 1].f, 69.8); // ends on the latest reading (21 C)
+  assert.ok(pts.every((p, i) => i === 0 || p.t > pts[i - 1].t));
+});
+
+test("window layout: stored observations fill the trend after a restart", () => {
+  const { helper } = makeHelper();
+  helper.config.trend = true;
+  helper.config.trendHours = 6;
+  const now = Math.floor(Date.now() / 1000);
+  const rows = [];
+  for (let i = 0; i < 300; i += 1) rows.push(obs({ time: now - 300 * 60 + i * 60, tempC: 25 }));
+  helper._mergeHistory(rows);
+  helper._mergeHistory(rows); // the same rows twice are not double counted
+  assert.equal(helper.tempLog.length, 300);
+  helper._onObservation(obs({ tempC: 25 }));
+  assert.ok(helper._buildPayload().tempTrend.length >= 30);
+});
+
+test("the trend is left out when the classic layout is used", () => {
+  const { helper } = makeHelper();
+  helper._onObservation(obs());
+  assert.equal(helper._buildPayload().tempTrend, undefined);
+  assert.equal(helper.tempLog.length, 0);
+});

@@ -17,6 +17,39 @@ light by day.
 - Lightning strikes today, a "LIGHTNING NEARBY" badge, and a page-wide alert when a strike is detected
 - Imperial or metric units, automatic reconnection, and a clear message when something is wrong
 
+## Window layout
+
+Set `layout: "window"` for a different card: a picture of the day's weather as if you were looking out
+a window, with the temperature on a liquid-glass plate in front of it.
+
+![Window layout by day and at night](screenshots/window.jpg)
+
+- **The picture** shows today's forecast during the day (sunny, partly cloudy, cloudy, rain, storms, fog
+  or snow) and the current sky at night. Rain, snow or fog your station is measuring always wins.
+- **The plate** has the live reading, a **trend graph** of the last few hours (`trendHours`, default 6),
+  feels-like and the chance of rain. A green dot means live; it turns amber when the station goes
+  quiet. After a restart the graph is filled from the station's stored readings, so it is complete
+  straight away.
+- **Under the window:** humidity and dew point next to the day's forecast in words (tomorrow's after
+  sunset), a row with wind, pressure and trend, UV, rain today and lightning strikes, then the forecast
+  days. Tap the forecast for the 7-day popup, as in the classic card.
+
+```js
+{
+  module: "MMM-GlassTempest",
+  position: "top_left",
+  config: {
+    token: "...", stationId: "...", deviceId: "...",
+    layout: "window",
+    dayMode: "auto"
+  }
+}
+```
+
+The pictures are in `scenes/` (one day and one night picture per condition, about 40 KB each). To
+use your own, replace a file with a 696 × 392 JPEG of the same name, for example a photo out of your
+own window on a rainy day as `scenes/rain-day.jpg`. `tools/scenes/` has the script that made them.
+
 ## Setup
 
 You need MagicMirror², **Node.js 22 or newer** (`node -v`), and a Tempest station.
@@ -131,7 +164,9 @@ Only the first three are required. The rest are listed with their defaults.
 | Option | Default | Description |
 | :-- | :-- | :-- |
 | `token`, `deviceId`, `stationId` | required | From [step 1](#1-get-your-token-station-id-and-device-id) |
-| `title` | `"Home Weather"` | Card title; `""` hides it |
+| `title` | `"Home Weather"` | Card title; `""` hides it. The window layout shows it in the picture |
+| `layout` | `"classic"` | `"classic"` (icon card) or `"window"` ([window layout](#window-layout)) |
+| `trendHours` | `6` | Window layout: hours of temperature history in the trend graph (1 to 24) |
 | `units` | `"imperial"` | `"imperial"` (°F, mph, inHg, in) or `"metric"` (°C, km/h, hPa, mm) |
 | `dayMode` | `"none"` | `"auto"` (light from sunrise to sunset), `"day"`, `"night"`, or `"none"` (light only if a theme sets `body.mm-day`) |
 | `forecastDays` | `3` | Days on the card (1 to 5); the popup always shows 7 |
