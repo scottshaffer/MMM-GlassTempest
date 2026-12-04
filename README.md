@@ -24,8 +24,10 @@ a window, with the temperature on a liquid-glass plate in front of it.
 
 ![Window layout by day and at night](screenshots/window.jpg)
 
-- **The picture** shows today's forecast during the day (sunny, partly cloudy, cloudy, rain, storms, fog
-  or snow) and the current sky at night. Rain, snow or fog your station is measuring always wins.
+- **The picture** shows the weather right now (sunny, partly cloudy, cloudy, rain, storms, fog or
+  snow), day or night. Rain, snow or fog your station is measuring wins, then Tempest's current
+  conditions; a mere "chance of rain" doesn't count as rain. Set `windowScene: "forecast"` to show
+  today's forecast by day instead.
 - **The plate** has the live reading, a **trend graph** of the last few hours (`trendHours`, default 6),
   feels-like and the chance of rain. A green dot means live; it turns amber when the station goes
   quiet. After a restart the graph is filled from the station's stored readings, so it is complete
@@ -165,6 +167,7 @@ Only the first three are required. The rest are listed with their defaults.
 | :-- | :-- | :-- |
 | `token`, `deviceId`, `stationId` | required | From [step 1](#1-get-your-token-station-id-and-device-id) |
 | `title` | `"Home Weather"` | Card title; `""` hides it. The window layout shows it in the picture |
+| `windowScene` | `"current"` | Window layout picture: `"current"` sky, or today's `"forecast"` by day |
 | `layout` | `"classic"` | `"classic"` (icon card) or `"window"` ([window layout](#window-layout)) |
 | `trendHours` | `6` | Window layout: hours of temperature history in the trend graph (1 to 24) |
 | `units` | `"imperial"` | `"imperial"` (°F, mph, inHg, in) or `"metric"` (°C, km/h, hPa, mm) |

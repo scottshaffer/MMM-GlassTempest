@@ -531,6 +531,14 @@ module.exports = NodeHelper.create({
     return null;
   },
 
+  // The sky right now. Tempest's "possibly-rainy-*", "possibly-snow-*" etc. mean a chance of
+  // precipitation, not that it is falling, so they show as cloud; the rain gauge decides when it
+  // really is raining. (The forecast tiles keep using _conditionFromIcon.)
+  _currentConditionFromIcon(icon) {
+    if (`${icon || ""}`.toLowerCase().includes("possibly")) return "cloud";
+    return this._conditionFromIcon(icon);
+  },
+
   _dewPointF(tempC, humidity) {
     if (tempC === null || humidity === null || humidity <= 0) return null;
     const a = 17.62;
@@ -593,7 +601,7 @@ module.exports = NodeHelper.create({
     }
     if (r) {
       if (r.conditions) p.conditions = r.conditions;
-      const cond = this._conditionFromIcon(r.icon);
+      const cond = this._currentConditionFromIcon(r.icon);
       if (cond) p.condition = cond;
     }
 

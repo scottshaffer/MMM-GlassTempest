@@ -165,6 +165,15 @@ test("_conditionFromIcon maps Tempest icon names", () => {
   assert.equal(helper._conditionFromIcon(undefined), null);
 });
 
+test("the current sky ignores a mere chance of precipitation", () => {
+  const { helper } = makeHelper();
+  assert.equal(helper._currentConditionFromIcon("possibly-rainy-day"), "cloud");
+  assert.equal(helper._currentConditionFromIcon("possibly-snow-night"), "cloud");
+  assert.equal(helper._currentConditionFromIcon("rainy"), "rain");
+  assert.equal(helper._currentConditionFromIcon("clear-day"), "clear");
+  assert.equal(helper._conditionFromIcon("possibly-rainy-day"), "rain", "forecast tiles keep their mapping");
+});
+
 test("the dew point is plausible", () => {
   const { helper } = makeHelper();
   assert.ok(Math.abs(helper._dewPointF(20, 50) - 48.7) < 0.3);
