@@ -939,6 +939,12 @@ body.mm-day .MMM-GlassTempest .forecast-interactive:active,
   opacity: 0.8;
 }
 
+.gt-popup-grid .forecast-wind .forecast-wind-dir {
+  display: inline-block;
+  color: var(--mm-accent-2, #7dd3fc);
+  opacity: 1;
+}
+
 .gt-popup-grid .forecast-icon {
   width: calc(42px * var(--gt-ps, 1));
   height: calc(42px * var(--gt-ps, 1));

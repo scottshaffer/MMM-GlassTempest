@@ -341,6 +341,8 @@ test("the 7-day popup shows each day's prevailing wind, the 3-day card does not"
   const winds = findAll(overlay, (e) => e.className === "forecast-wind");
   assert.equal(winds.length, 6, "a day without wind data shows no wind line");
   assert.match(winds[0].innerHTML, /SW 8 mph/);
+  assert.match(winds[0].innerHTML, /fa-arrow-up.*rotate\(45deg\)/, "wind from the SW blows toward the NE");
+  assert.match(winds[1].innerHTML, /fa-wind/, "no direction: plain wind icon");
   assert.match(winds[1].innerHTML, /9 mph/);
   assert.doesNotMatch(winds[1].innerHTML, /[NSEW]{1,3} 9/, "no direction when the wind is too variable");
 

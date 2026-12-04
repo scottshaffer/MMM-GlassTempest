@@ -940,7 +940,12 @@ Module.register("MMM-GlassTempest", {
       const dir = typeof day.windDir === "number" ? `${this._windDirText(day.windDir)} ` : "";
       const windEl = document.createElement("div");
       windEl.className = "forecast-wind";
-      windEl.innerHTML = `<i class="fa fa-wind"></i> ${this._esc(dir)}${this._esc(speed.toFixed(0))} ${this._esc(this._windUnit())}`;
+      // The arrow points the way the wind is blowing (away from the compass direction it comes
+      // from); with no clear direction it falls back to a plain wind icon.
+      const icon = typeof day.windDir === "number"
+        ? `<i class="fa fa-arrow-up forecast-wind-dir" style="transform: rotate(${Math.round(day.windDir + 180) % 360}deg)"></i>`
+        : '<i class="fa fa-wind"></i>';
+      windEl.innerHTML = `${icon} ${this._esc(dir)}${this._esc(speed.toFixed(0))} ${this._esc(this._windUnit())}`;
       dayEl.appendChild(windEl);
     }
     return dayEl;
