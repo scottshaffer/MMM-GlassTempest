@@ -438,6 +438,7 @@ module.exports = NodeHelper.create({
         precip: inRange(num(d.precip_probability), 0, 100)
       }))
       .filter((d) => d.dayStart !== null);
+    this._addForecastWind(this.forecast, data.forecast.hourly);
 
     const sunrise = num(daily[0].sunrise);
     const sunset = num(daily[0].sunset);
@@ -496,6 +497,38 @@ module.exports = NodeHelper.create({
     }
   },
 
+  // Prevailing wind for each forecast day, worked out from the hourly forecast (the daily forecast
+  // has no wind). Direction is where the wind blows FROM: the average of the hourly directions
+  // weighted by speed, so a few calm hours don't swing it. Speed is the mean of the hourly speeds
+  // (mph). Today's figures cover only the hours still to come. Days without enough hours get
+  // nothing.
+  _addForecastWind(days, hourly) {
+    if (!Array.isArray(hourly) || !hourly.length) return;
+    days.forEach((day, i) => {
+      const start = day.dayStart;
+      const end = i + 1 < days.length ? days[i + 1].dayStart : start + 86400;
+      let n = 0;
+      let sum = 0;
+      let x = 0;
+      let y = 0;
+      hourly.forEach((h) => {
+        const t = num(h && h.time);
+        const sp = num(h && h.wind_avg);
+        const dir = num(h && h.wind_direction);
+        if (t === null || t < start || t >= end || sp === null || sp < 0) return;
+        n += 1;
+        sum += sp;
+        if (dir !== null) {
+          x += sp * Math.sin((dir * Math.PI) / 180);
+          y += sp * Math.cos((dir * Math.PI) / 180);
+        }
+      });
+      if (n < 3) return;
+      day.windAvgMph = sum / n;
+      if (Math.hypot(x, y) > 0.01 * n) day.windDir = ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
+    });
+  },
+
   _forecastItems() {
     const c = this.config || {};
     const metric = c.units === "metric";
@@ -509,6 +542,8 @@ module.exports = NodeHelper.create({
       phrase: d.conditions,
       cond: this._conditionFromIcon(d.icon),
       precip: d.precip,
+      windDir: d.windDir === undefined ? null : d.windDir,
+      windAvgMph: d.windAvgMph === undefined ? null : d.windAvgMph,
       isDaytime: true
     }));
   },

@@ -39,6 +39,7 @@ Module.register("MMM-GlassTempest", {
     showForecast: true,
     showForecastPrecip: true, // chance of precipitation under each forecast day
     forecastDays: 3, // 1-5 days on the card
+    showForecastWind: true, // 7-day popup: prevailing wind direction and average speed for each day
     forecastPopup: true, // tap/click the forecast panel for the full 7-day forecast
     forecastPopupSeconds: 30, // popup closes itself after this long; 0 = stay until dismissed
     forecastPopupScale: 2, // popup size multiplier (1 = compact); shrinks itself to fit a small screen
@@ -882,7 +883,7 @@ Module.register("MMM-GlassTempest", {
   // One forecast day tile (name, high/low, icon, conditions, chance of rain). Shared by the card's
   // panel and the 7-day popup so the two always look the same. The popup passes useLottie=false:
   // its tiles live on document.body, outside the card's animation lifecycle.
-  _forecastTile(day, idx, useLottie) {
+  _forecastTile(day, idx, useLottie, showWind = false) {
     const dayName = day?.date
       ? new Date(day.date).toLocaleDateString([], { weekday: "short" })
       : "";
@@ -932,6 +933,15 @@ Module.register("MMM-GlassTempest", {
       precipEl.className = "forecast-precip";
       precipEl.textContent = `${Math.round(day.precip)}%`;
       dayEl.appendChild(precipEl);
+    }
+    // Prevailing wind (popup only): where it blows from and the day's average speed.
+    if (showWind && this.config.showForecastWind && typeof day?.windAvgMph === "number") {
+      const speed = this._windSpeed(day.windAvgMph);
+      const dir = typeof day.windDir === "number" ? `${this._windDirText(day.windDir)} ` : "";
+      const windEl = document.createElement("div");
+      windEl.className = "forecast-wind";
+      windEl.innerHTML = `<i class="fa fa-wind"></i> ${this._esc(dir)}${this._esc(speed.toFixed(0))} ${this._esc(this._windUnit())}`;
+      dayEl.appendChild(windEl);
     }
     return dayEl;
   },
@@ -987,7 +997,7 @@ Module.register("MMM-GlassTempest", {
 
     const grid = document.createElement("div");
     grid.className = "gt-popup-grid";
-    items.forEach((day, idx) => grid.appendChild(this._forecastTile(day, idx, false)));
+    items.forEach((day, idx) => grid.appendChild(this._forecastTile(day, idx, false, true)));
     card.appendChild(grid);
     overlay.appendChild(card);
 
@@ -1015,10 +1025,10 @@ Module.register("MMM-GlassTempest", {
     const vw = (hasWin && window.innerWidth) || 1920;
     const vh = (hasWin && window.innerHeight) || 1080;
     // The tiles scale; the card's chrome (padding, title, close button) is fixed like GlassClock's.
-    // At scale 1 the tiles are 840 wide and ~220 tall in one row (430 x 456 in two rows).
+    // At scale 1 the tiles are 840 wide and ~245 tall in one row (430 x 506 in two rows).
     const availW = vw * 0.94 - 68;
     const availH = vh * 0.94 - 170;
-    const fit = (cols) => Math.min(want, availW / (cols === 7 ? 840 : 430), availH / (cols === 7 ? 220 : 456));
+    const fit = (cols) => Math.min(want, availW / (cols === 7 ? 840 : 430), availH / (cols === 7 ? 245 : 506));
     const one = fit(7);
     if (one >= 0.8) return { scale: Math.round(one * 100) / 100, cols: 7 };
     return { scale: Math.max(0.6, Math.round(fit(4) * 100) / 100), cols: 4 };

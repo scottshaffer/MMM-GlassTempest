@@ -928,6 +928,17 @@ body.mm-day .MMM-GlassTempest .forecast-interactive:active,
   font-size: calc(12px * var(--gt-ps, 1));
 }
 
+.gt-popup-grid .forecast-wind {
+  font-size: calc(12px * var(--gt-ps, 1));
+  color: var(--mm-text-2);
+  white-space: nowrap;
+}
+
+.gt-popup-grid .forecast-wind .fa {
+  margin-right: calc(2px * var(--gt-ps, 1));
+  opacity: 0.8;
+}
+
 .gt-popup-grid .forecast-icon {
   width: calc(42px * var(--gt-ps, 1));
   height: calc(42px * var(--gt-ps, 1));

@@ -174,6 +174,32 @@ test("the current sky ignores a mere chance of precipitation", () => {
   assert.equal(helper._conditionFromIcon("possibly-rainy-day"), "rain", "forecast tiles keep their mapping");
 });
 
+test("the forecast gets each day's prevailing wind from the hourly forecast", () => {
+  const { helper, last } = makeHelper();
+  const day0 = 1795500000;
+  const hours = [];
+  // Day 0: 12 hours of 10 mph from the west plus 12 calm hours from the east; day 1: northerly 6 mph.
+  for (let h = 0; h < 12; h++) hours.push({ time: day0 + h * 3600, wind_avg: 10, wind_direction: 270 });
+  for (let h = 12; h < 24; h++) hours.push({ time: day0 + h * 3600, wind_avg: 1, wind_direction: 90 });
+  for (let h = 0; h < 24; h++) hours.push({ time: day0 + 86400 + h * 3600, wind_avg: 6, wind_direction: 355 + (h % 2) * 10 });
+  const data = restData();
+  data.forecast.hourly = hours;
+  helper._onForecast(data);
+  const f = last("TEMPEST_FORECAST").p.forecast;
+  assert.equal(Math.round(f[0].windAvgMph * 10) / 10, 5.5);
+  assert.ok(Math.abs(f[0].windDir - 270) < 1, `speed-weighted, so the calm easterly hours barely count: ${f[0].windDir}`);
+  assert.equal(f[1].windAvgMph, 6);
+  assert.ok(f[1].windDir > 355 || f[1].windDir < 5, `northerly: ${f[1].windDir}`);
+});
+
+test("days without hourly data get no wind", () => {
+  const { helper, last } = makeHelper();
+  helper._onForecast(restData());
+  const f = last("TEMPEST_FORECAST").p.forecast;
+  assert.equal(f[0].windAvgMph, null);
+  assert.equal(f[0].windDir, null);
+});
+
 test("the dew point is plausible", () => {
   const { helper } = makeHelper();
   assert.ok(Math.abs(helper._dewPointF(20, 50) - 48.7) < 0.3);

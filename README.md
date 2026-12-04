@@ -120,7 +120,8 @@ For more detail set `debug: true` in the module's `config`; it logs every readin
 ## Using it
 
 **Forecast popup.** Tap or click the forecast panel (the small arrow in its title says it's tappable)
-for the next seven days. It looks like the MMM-GlassClock popups. Tap the ✕, tap outside the card, or press Escape to close;
+for the next seven days, each with its prevailing wind (the direction it blows from and the day's
+average speed). It looks like the MMM-GlassClock popups. Tap the ✕, tap outside the card, or press Escape to close;
 it also closes itself after 30 seconds. On a Pi touchscreen it covers the whole screen, so a tap on
 another module only closes it.
 
@@ -174,6 +175,7 @@ Only the first three are required. The rest are listed with their defaults.
 | `dayMode` | `"none"` | `"auto"` (light from sunrise to sunset), `"day"`, `"night"`, or `"none"` (light only if a theme sets `body.mm-day`) |
 | `forecastDays` | `3` | Days on the card (1 to 5); the popup always shows 7 |
 | `forecastPopup` | `true` | Tap the forecast for the 7-day popup |
+| `showForecastWind` | `true` | Show each day's prevailing wind (direction it blows from, average speed) in the 7-day popup |
 | `forecastPopupScale` | `2` | Popup size: `1` compact, `2` twice as large. Shrinks to fit a small screen |
 | `forecastPopupSeconds` | `30` | Popup closes itself after this long; `0` keeps it open |
 | `showForecast`, `showForecastPrecip` | `true` | Forecast panel, and the chance of rain in it |

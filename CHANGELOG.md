@@ -7,6 +7,8 @@
   temperature trend graph (`trendHours`, default 6) filled from the station's stored observations after
   a restart. Under it: humidity and dew point beside the day's forecast in words (tomorrow's after
   sunset), a readings row and forecast bars; tap for the 7-day popup.
+- The 7-day popup shows each day's prevailing wind direction and average speed (`showForecastWind`),
+  worked out from WeatherFlow's hourly forecast; today's figure covers the hours still to come.
 - The weather picture and the classic card's animation now follow the current sky, not today's
   forecast (`windowScene: "forecast"` restores the old daytime behaviour). Tempest's "possibly
   rainy/snowy" now shows as cloud; only measured or reported precipitation shows rain or snow.

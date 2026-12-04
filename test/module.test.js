@@ -280,7 +280,8 @@ function findAll(el, pred, out = []) {
 
 const week = Array.from({ length: 7 }, (_, i) => ({
   date: new Date(Date.UTC(2026, 10, 25 + i, 12)).toISOString(),
-  high: 60 - i, low: 46 - i, phrase: `Day ${i}`, cond: "clear", precip: i * 10, isDaytime: true
+  high: 60 - i, low: 46 - i, phrase: `Day ${i}`, cond: "clear", precip: i * 10, isDaytime: true,
+  windDir: i === 0 ? 225 : null, windAvgMph: i === 6 ? null : 8 + i
 }));
 
 function withForecast(overrides) {
@@ -330,6 +331,29 @@ test("tapping the forecast panel opens a 7-day popup", () => {
   assert.match(text(tiles[6]), /60%/);
   assert.match(text(tiles[0]), /60°/);
   assert.match(text(tiles[0]), /46°/);
+});
+
+test("the 7-day popup shows each day's prevailing wind, the 3-day card does not", () => {
+  const { m, body } = withForecast();
+  assert.equal(findAll(m.getDom(), (e) => e.className === "forecast-wind").length, 0);
+  findAll(m.getDom(), (e) => e.classList.contains("forecast"))[0].fire("click");
+  const overlay = body.children.find((c) => c.classList.contains("gt-popup-overlay"));
+  const winds = findAll(overlay, (e) => e.className === "forecast-wind");
+  assert.equal(winds.length, 6, "a day without wind data shows no wind line");
+  assert.match(winds[0].innerHTML, /SW 8 mph/);
+  assert.match(winds[1].innerHTML, /9 mph/);
+  assert.doesNotMatch(winds[1].innerHTML, /[NSEW]{1,3} 9/, "no direction when the wind is too variable");
+
+  const metric = withForecast({ units: "metric" });
+  metric.m.getDom();
+  findAll(metric.m.getDom(), (e) => e.classList.contains("forecast"))[0].fire("click");
+  const mo = metric.sandbox.document.body.children.find((c) => c.classList.contains("gt-popup-overlay"));
+  assert.match(findAll(mo, (e) => e.className === "forecast-wind")[0].innerHTML, /SW 13 km\/h/);
+
+  const off = withForecast({ showForecastWind: false });
+  findAll(off.m.getDom(), (e) => e.classList.contains("forecast"))[0].fire("click");
+  const oo = off.sandbox.document.body.children.find((c) => c.classList.contains("gt-popup-overlay"));
+  assert.equal(findAll(oo, (e) => e.className === "forecast-wind").length, 0);
 });
 
 test("a tap anywhere on the popup, or Escape, closes it", () => {
