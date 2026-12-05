@@ -17,6 +17,7 @@ const WS_URL = "wss://ws.weatherflow.com/swd/data";
 const FORECAST_URL = "https://swd.weatherflow.com/swd/rest/better_forecast";
 const HISTORY_URL = "https://swd.weatherflow.com/swd/rest/observations/device";
 const MINUTE = 60 * 1000;
+const SOLAR_WINDOW_MS = 15 * MINUTE;
 const MPS_TO_MPH = 2.236936;
 const MB_TO_INHG = 0.0295299830714;
 const KM_TO_MI = 0.621371192;
@@ -57,6 +58,9 @@ module.exports = NodeHelper.create({
     this.sun = null; // { sunrise, sunset } ISO strings for today
     this.seaOffsetMb = null; // sea-level minus station pressure, from REST
     this.rainLog = []; // { t, mm } per observation, last 60 minutes
+    this.solarLog = []; // { t, w } solar radiation per observation, last 15 minutes
+    this.lastSolarTime = 0;
+    this.location = null; // { lat, lon } from the forecast response, for the sun's position
     this.lastRainTime = 0;
     this.strikeLog = []; // { t, count }, last 24 hours
     this.lastStrikeLogged = 0;
@@ -285,6 +289,12 @@ module.exports = NodeHelper.create({
     }
     this.rainLog = this.rainLog.filter((r) => r.t > o.time - 60 * MINUTE);
 
+    if (o.solar !== null && o.time > this.lastSolarTime) {
+      this.lastSolarTime = o.time;
+      this.solarLog.push({ t: o.time, w: o.solar });
+    }
+    this.solarLog = this.solarLog.filter((x) => x.t > o.time - SOLAR_WINDOW_MS);
+
     if (o.strikeCount > 0 && o.time > this.lastStrikeLogged) {
       this.lastStrikeLogged = o.time;
       this.strikeLog.push({ t: o.time, count: o.strikeCount });
@@ -439,6 +449,9 @@ module.exports = NodeHelper.create({
       }))
       .filter((d) => d.dayStart !== null);
     this._addForecastWind(this.forecast, data.forecast.hourly);
+    const lat = num(data.latitude);
+    const lon = num(data.longitude);
+    if (lat !== null && lon !== null) this.location = { lat, lon };
 
     const sunrise = num(daily[0].sunrise);
     const sunset = num(daily[0].sunset);
@@ -495,6 +508,43 @@ module.exports = NodeHelper.create({
     if (rest.strikeLastMs && (!this.lastStrike || rest.strikeLastMs > this.lastStrike.t + 2 * MINUTE)) {
       this.lastStrike = { t: rest.strikeLastMs, mi: rest.strikeLastMi };
     }
+  },
+
+  // The sun's height above the horizon in degrees (NOAA's low-precision formulae, good to a
+  // fraction of a degree), for a latitude/longitude in degrees at a time in ms since the epoch.
+  _sunElevation(lat, lon, ms) {
+    const rad = Math.PI / 180;
+    const n = ms / 86400000 + 2440587.5 - 2451545.0; // days since J2000
+    const L = (280.46 + 0.9856474 * n) % 360;
+    const g = ((357.528 + 0.9856003 * n) % 360) * rad;
+    const lambda = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad;
+    const eps = (23.439 - 0.0000004 * n) * rad;
+    const dec = Math.asin(Math.sin(eps) * Math.sin(lambda));
+    const ra = Math.atan2(Math.cos(eps) * Math.sin(lambda), Math.cos(lambda));
+    const gmst = (280.46061837 + 360.98564736629 * n) % 360;
+    const ha = (gmst + lon) * rad - ra;
+    const sinEl = Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(ha);
+    return (Math.asin(Math.max(-1, Math.min(1, sinEl))) / rad);
+  },
+
+  // What the station's own solar sensor says about the sky: the last 15 minutes of solar
+  // radiation compared with what a cloudless sky would give at the sun's current height (the
+  // Haurwitz clear-sky model). Tempest's "current conditions" icon is a model's guess and can say
+  // sunny under a solid overcast; the sensor cannot. Returns "clear", "partly_cloudy" or "cloud",
+  // or null when it can't tell (sun below 12 degrees, no location yet, too few readings).
+  _skyFromSolar(now = Date.now()) {
+    if (!this.location || this.solarLog.length < 3) return null;
+    const recent = this.solarLog.filter((x) => x.t > now - SOLAR_WINDOW_MS);
+    if (recent.length < 3) return null;
+    const elev = this._sunElevation(this.location.lat, this.location.lon, now);
+    if (elev < 12) return null;
+    const cosZ = Math.sin((elev * Math.PI) / 180);
+    const clearSky = 1098 * cosZ * Math.exp(-0.057 / cosZ);
+    const mean = recent.reduce((sum, x) => sum + x.w, 0) / recent.length;
+    const ratio = mean / clearSky;
+    if (ratio >= 0.75) return "clear";
+    if (ratio >= 0.5) return "partly_cloudy";
+    return "cloud";
   },
 
   // Prevailing wind for each forecast day, worked out from the hourly forecast (the daily forecast
@@ -618,6 +668,9 @@ module.exports = NodeHelper.create({
     if (uv !== null && uv !== undefined) p.uv = uv;
     const solar = o && o.solar !== null ? o.solar : r && r.solar;
     if (solar !== null && solar !== undefined) p.solarradiation = solar;
+
+    const sky = this._skyFromSolar();
+    if (sky) p.skyCondition = sky;
 
     if (o) p.hourlyrainin = this.rainLog.reduce((sum, x) => sum + x.mm, 0) / 25.4;
     if (r && r.precipDayIn !== null) p.dailyrainin = r.precipDayIn;

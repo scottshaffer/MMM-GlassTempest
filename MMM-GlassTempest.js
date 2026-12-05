@@ -327,10 +327,16 @@ Module.register("MMM-GlassTempest", {
   _currentCondition(d) {
     if (!d) return "partly_cloudy";
 
-    // Measured precipitation/fog wins first, then WeatherFlow's own current condition (already
-    // mapped to an animation key by the helper), then the solar/humidity heuristic.
+    // Measured precipitation/fog wins first, then the sky as measured by the solar sensor, then
+    // WeatherFlow's own current condition (already mapped to an animation key by the helper),
+    // then the solar/humidity heuristic.
     const measured = this._measuredCondition(d);
     if (measured) return measured;
+    // The station's solar sensor beats Tempest's model for the SKY (clear / partly cloudy /
+    // cloudy) - the model's icon can say sunny under a solid overcast. Precipitation and fog
+    // from the model are kept.
+    const skyTypes = ["clear", "partly_cloudy", "cloud"];
+    if (d.skyCondition && (!d.condition || skyTypes.includes(d.condition))) return d.skyCondition;
     if (d.condition) return d.condition;
     return this._heuristicCondition(d);
   },

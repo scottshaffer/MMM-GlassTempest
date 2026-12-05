@@ -200,6 +200,45 @@ test("days without hourly data get no wind", () => {
   assert.equal(f[0].windDir, null);
 });
 
+test("the sun's height is computed correctly", () => {
+  const { helper } = makeHelper();
+  // Spring, TX (30.05 N, 95.5 W) on 5 Dec 2026 at 10:20 CST: about 32 degrees up.
+  const e = helper._sunElevation(30.05, -95.5, Date.UTC(2026, 11, 5, 16, 20));
+  assert.ok(Math.abs(e - 31.9) < 1.5, `elevation ${e}`);
+  assert.ok(helper._sunElevation(30.05, -95.5, Date.UTC(2026, 11, 5, 4, 0)) < 0, "night");
+});
+
+test("the solar sensor tells overcast from clear when Tempest's icon says sunny", () => {
+  const { helper } = makeHelper();
+  helper.location = { lat: 30.05, lon: -95.5 };
+  const now = Date.UTC(2026, 11, 5, 16, 20);
+  const feed = (w) => {
+    helper.solarLog = [];
+    for (let m = 0; m < 10; m++) helper.solarLog.push({ t: now - m * 60000, w });
+  };
+  feed(130); // ~520 W/m2 would be a clear sky here
+  assert.equal(helper._skyFromSolar(now), "cloud");
+  feed(330);
+  assert.equal(helper._skyFromSolar(now), "partly_cloudy");
+  feed(500);
+  assert.equal(helper._skyFromSolar(now), "clear");
+  assert.equal(helper._skyFromSolar(Date.UTC(2026, 11, 5, 23, 55)), null, "sun too low to tell");
+  helper.location = null;
+  assert.equal(helper._skyFromSolar(now), null, "no location yet");
+  helper.location = { lat: 30.05, lon: -95.5 };
+  helper.solarLog = helper.solarLog.slice(0, 2);
+  assert.equal(helper._skyFromSolar(now), null, "too few readings");
+});
+
+test("the forecast response gives the helper its location", () => {
+  const { helper } = makeHelper();
+  const data = restData();
+  data.latitude = 30.05;
+  data.longitude = -95.5;
+  helper._onForecast(data);
+  assert.deepEqual({ ...helper.location }, { lat: 30.05, lon: -95.5 });
+});
+
 test("the dew point is plausible", () => {
   const { helper } = makeHelper();
   assert.ok(Math.abs(helper._dewPointF(20, 50) - 48.7) < 0.3);

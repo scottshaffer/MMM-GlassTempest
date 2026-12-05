@@ -472,6 +472,14 @@ test("window layout: scene, glass plate, trend, humidity and the day's forecast"
   assert.doesNotMatch(html, /gt-title/); // the title moves into the window
 });
 
+test("window layout: the solar sensor's sky beats Tempest's sunny icon, but not its rain", () => {
+  const { m } = setup({ layout: "window", dayMode: "day" });
+  m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 60, humidity: 60, condition: "clear", skyCondition: "cloud", lightning_day: 0 } });
+  assert.match(text(m.getDom()), /scenes\/cloud-day\.jpg/);
+  m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 60, humidity: 60, condition: "rain", skyCondition: "cloud", lightning_day: 0 } });
+  assert.match(text(m.getDom()), /scenes\/rain-day\.jpg/);
+});
+
 test("window layout: windowScene \"forecast\" shows today's forecast by day", () => {
   const { m } = setup({ layout: "window", dayMode: "day", windowScene: "forecast" });
   m.forecast = [{ date: new Date().toISOString(), high: 66, low: 57, phrase: "Rain Likely", cond: "rain", precip: 70 }];
