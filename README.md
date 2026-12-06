@@ -25,7 +25,7 @@ a window, with the temperature on a liquid-glass plate in front of it.
 ![Window layout by day and at night](screenshots/window.jpg)
 
 - **The picture** shows the weather right now (sunny, partly cloudy, cloudy, rain, storms, fog or
-  snow), day or night. Rain, snow or fog your station is measuring wins; then, in daylight, your
+  snow), day or night (by the real position of the sun at your station, regardless of `dayMode`). Rain, snow or fog your station is measuring wins; then, in daylight, your
   station's solar sensor decides sunny, partly cloudy or overcast (Tempest's own icon is a model's
   guess and can say sunny under a solid overcast); then Tempest's current conditions. A mere
   "chance of rain" doesn't count as rain. Set `windowScene: "forecast"` to show

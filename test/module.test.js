@@ -480,6 +480,24 @@ test("window layout: the solar sensor's sky beats Tempest's sunny icon, but not 
   assert.match(text(m.getDom()), /scenes\/rain-day\.jpg/);
 });
 
+test("window layout: the picture follows the sun, whatever dayMode or stale sun times say", () => {
+  const now = Date.now();
+  const rainy = { tempf: 50, humidity: 90, condition: "rain", lightning_day: 0 };
+  // The station says the sun is up; dayMode "night" and yesterday's sun times must not matter.
+  const up = setup({ layout: "window", dayMode: "night" });
+  up.m.socketNotificationReceived("TEMPEST_DATA", { lastData: { ...rainy, sunElevation: 25, sunElevationTime: now,
+    sunrise: new Date(now - 30 * 3600e3).toISOString(), sunset: new Date(now - 20 * 3600e3).toISOString() } });
+  assert.match(text(up.m.getDom()), /scenes\/rain-day\.jpg/);
+  const down = setup({ layout: "window", dayMode: "day" });
+  down.m.socketNotificationReceived("TEMPEST_DATA", { lastData: { ...rainy, sunElevation: -20, sunElevationTime: now } });
+  assert.match(text(down.m.getDom()), /scenes\/rain-night\.jpg/);
+  // Without a fresh elevation, yesterday's sunrise/sunset are moved to today.
+  const old = setup({ layout: "window", dayMode: "auto" });
+  old.m.socketNotificationReceived("TEMPEST_DATA", { lastData: { ...rainy,
+    sunrise: new Date(now - 24 * 3600e3 - 3600e3).toISOString(), sunset: new Date(now - 24 * 3600e3 + 3600e3).toISOString() } });
+  assert.match(text(old.m.getDom()), /scenes\/rain-day\.jpg/);
+});
+
 test("window layout: windowScene \"forecast\" shows today's forecast by day", () => {
   const { m } = setup({ layout: "window", dayMode: "day", windowScene: "forecast" });
   m.forecast = [{ date: new Date().toISOString(), high: 66, low: 57, phrase: "Rain Likely", cond: "rain", precip: 70 }];
@@ -493,7 +511,7 @@ test("window layout: at night the picture shows now and the text shows tomorrow"
     { date: new Date().toISOString(), high: 66, low: 57, phrase: "Rain Likely", cond: "rain", precip: 70 },
     { date: new Date(Date.now() + 86400000).toISOString(), high: 74, low: 58, phrase: "Partly Cloudy", cond: "partly_cloudy", precip: 10 }
   ];
-  m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 60, humidity: 80, condition: "clear", lightning_day: 0 } });
+  m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 60, humidity: 80, condition: "clear", lightning_day: 0, sunElevation: -20, sunElevationTime: Date.now() } });
   const html = text(m.getDom());
   assert.match(html, /scenes\/clear-night\.jpg/);
   assert.match(html, /Tomorrow · Partly Cloudy/);

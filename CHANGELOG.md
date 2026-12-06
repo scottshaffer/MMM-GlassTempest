@@ -9,6 +9,10 @@
   sunset), a readings row and forecast bars; tap for the 7-day popup.
 - The 7-day popup shows each day's prevailing wind direction and average speed (`showForecastWind`),
   shown with an arrow pointing the way the wind blows, worked out from WeatherFlow's hourly forecast; today's figure covers the hours still to come.
+- The window picture's day/night now follows the real sun, whatever `dayMode` says about the card's
+  colors: the helper sends the sun's height computed from the station's position (no timezone or
+  sunrise/sunset times involved), with sunrise/sunset and then the clock as fallbacks. Stale
+  sunrise/sunset times are moved to today.
 - Sunny vs overcast now comes from the station's solar sensor: the last 15 minutes of solar
   radiation are compared with a clear-sky model for the sun's height (needs the sun above 12 degrees),
   so a solid overcast no longer shows as sunny when Tempest's model icon says clear. Rain, snow and

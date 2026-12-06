@@ -669,6 +669,10 @@ module.exports = NodeHelper.create({
     const solar = o && o.solar !== null ? o.solar : r && r.solar;
     if (solar !== null && solar !== undefined) p.solarradiation = solar;
 
+    if (this.location) {
+      p.sunElevation = this._sunElevation(this.location.lat, this.location.lon, now);
+      p.sunElevationTime = now;
+    }
     const sky = this._skyFromSolar();
     if (sky) p.skyCondition = sky;
 
