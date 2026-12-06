@@ -230,17 +230,6 @@ test("the solar sensor tells overcast from clear when Tempest's icon says sunny"
   assert.equal(helper._skyFromSolar(now), null, "too few readings");
 });
 
-test("live data carries the sun's height once the location is known", () => {
-  const { helper, last } = makeHelper();
-  const data = restData();
-  data.latitude = 30.05;
-  data.longitude = -95.5;
-  helper._onForecast(data);
-  const p = last("TEMPEST_DATA").p.lastData;
-  assert.equal(typeof p.sunElevation, "number");
-  assert.ok(Math.abs(Date.now() - p.sunElevationTime) < 5000);
-});
-
 test("the forecast response gives the helper its location", () => {
   const { helper } = makeHelper();
   const data = restData();

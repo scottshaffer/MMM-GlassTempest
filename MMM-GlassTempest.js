@@ -396,8 +396,16 @@ Module.register("MMM-GlassTempest", {
     if (mode === "day") return true;
     if (mode === "night") return false;
     if (mode !== "auto") return null;
-    const up = this._sunIsUp(this.weatherData, now);
-    if (up !== null) return up;
+    const d = this.weatherData;
+    const rise = d && d.sunrise ? new Date(d.sunrise) : null;
+    const set = d && d.sunset ? new Date(d.sunset) : null;
+    if (rise && set && !isNaN(rise) && !isNaN(set) && set > rise) {
+      const shift = this._dayOrdinal(now) - this._dayOrdinal(rise);
+      if (shift >= 0 && shift <= 3) {
+        const move = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate() + shift, x.getHours(), x.getMinutes(), x.getSeconds());
+        return now >= move(rise) && now < move(set);
+      }
+    }
     const mins = (hhmm) => {
       const m = String(hhmm || "").match(/^(\d{1,2}):(\d{2})$/);
       return m ? +m[1] * 60 + +m[2] : null;
@@ -420,34 +428,10 @@ Module.register("MMM-GlassTempest", {
     }
   },
 
-  // Is the sun up? The helper sends the sun's height computed from the station's position, which
-  // needs no sunrise/sunset times and no timezone, so it is preferred while it is fresh (under
-  // 10 minutes old). Otherwise the sunrise and sunset times are used, and a plain clock window.
-  _sunIsUp(d, now = new Date()) {
-    if (d && typeof d.sunElevation === "number" && typeof d.sunElevationTime === "number" &&
-        Math.abs(now.getTime() - d.sunElevationTime) < 10 * 60 * 1000) {
-      return d.sunElevation > -0.833;
-    }
-    return this._dayFromSunTimes(d, now);
-  },
-
-  // Sunrise/sunset from the station's forecast; times up to 3 days old are moved to today.
-  _dayFromSunTimes(d, now) {
-    const rise = d && d.sunrise ? new Date(d.sunrise) : null;
-    const set = d && d.sunset ? new Date(d.sunset) : null;
-    if (rise && set && !isNaN(rise) && !isNaN(set) && set > rise) {
-      const shift = this._dayOrdinal(now) - this._dayOrdinal(rise);
-      if (shift >= 0 && shift <= 3) {
-        const move = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate() + shift, x.getHours(), x.getMinutes(), x.getSeconds());
-        return now >= move(rise) && now < move(set);
-      }
-    }
-    return null;
-  },
-
   _isDay(d) {
-    const up = this._sunIsUp(d);
-    return up === null ? true : up;
+    if (!d || !d.sunrise || !d.sunset) return true;
+    const now = new Date();
+    return now >= new Date(d.sunrise) && now <= new Date(d.sunset);
   },
 
   _broadcastCurrentConditions(data) {
@@ -1248,8 +1232,7 @@ Module.register("MMM-GlassTempest", {
   },
 
   _buildWindowLayout(wrapper, d) {
-    // The picture always follows the real sun, whatever dayMode says about the card's own colors.
-    const isDay = this._isDay(d);
+    const isDay = this.isDay === true || this.isDay === false ? this.isDay : this._isDay(d);
     const scene = this._windowScene(d, isDay);
     const fc = this._windowForecastDay(isDay);
     const temp = this._temp(d.tempf);
