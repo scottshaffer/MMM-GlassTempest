@@ -461,7 +461,7 @@ test("window layout: scene, glass plate, trend, humidity and the day's forecast"
     }
   });
   const html = text(m.getDom());
-  assert.match(html, /scenes\/partly_cloudy-day\.jpg/); // the picture shows the sky now, not the forecast
+  assert.match(html, /scenes\/rain-day\.jpg/); // the picture follows the day's forecast, not the sky now
   assert.match(html, /68\.4°/);
   assert.match(html, /<polyline points="2,3 /); // oldest, warmest reading top left
   assert.match(html, /Rain 70%/);
@@ -472,22 +472,22 @@ test("window layout: scene, glass plate, trend, humidity and the day's forecast"
   assert.doesNotMatch(html, /gt-title/); // the title moves into the window
 });
 
-test("window layout: the solar sensor's sky beats Tempest's sunny icon, but not its rain", () => {
-  const { m } = setup({ layout: "window", dayMode: "day" });
+test("window layout (windowScene current): the solar sensor's sky beats Tempest's sunny icon, but not its rain", () => {
+  const { m } = setup({ layout: "window", dayMode: "day", windowScene: "current" });
   m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 60, humidity: 60, condition: "clear", skyCondition: "cloud", lightning_day: 0 } });
   assert.match(text(m.getDom()), /scenes\/cloud-day\.jpg/);
   m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 60, humidity: 60, condition: "rain", skyCondition: "cloud", lightning_day: 0 } });
   assert.match(text(m.getDom()), /scenes\/rain-day\.jpg/);
 });
 
-test("window layout: windowScene \"forecast\" shows today's forecast by day", () => {
-  const { m } = setup({ layout: "window", dayMode: "day", windowScene: "forecast" });
+test("window layout: windowScene \"current\" shows the sky now, not the forecast", () => {
+  const { m } = setup({ layout: "window", dayMode: "day", windowScene: "current" });
   m.forecast = [{ date: new Date().toISOString(), high: 66, low: 57, phrase: "Rain Likely", cond: "rain", precip: 70 }];
   m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 60, humidity: 60, condition: "clear", lightning_day: 0 } });
-  assert.match(text(m.getDom()), /scenes\/rain-day\.jpg/);
+  assert.match(text(m.getDom()), /scenes\/clear-day\.jpg/);
 });
 
-test("window layout: at night the picture shows now and the text shows tomorrow", () => {
+test("window layout: at night the picture and the text both show tomorrow's forecast", () => {
   const { m } = setup({ layout: "window", dayMode: "night" });
   m.forecast = [
     { date: new Date().toISOString(), high: 66, low: 57, phrase: "Rain Likely", cond: "rain", precip: 70 },
@@ -495,7 +495,7 @@ test("window layout: at night the picture shows now and the text shows tomorrow"
   ];
   m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 60, humidity: 80, condition: "clear", lightning_day: 0 } });
   const html = text(m.getDom());
-  assert.match(html, /scenes\/clear-night\.jpg/);
+  assert.match(html, /scenes\/partly_cloudy-night\.jpg/);
   assert.match(html, /Tomorrow · Partly Cloudy/);
   assert.match(html, /Trend building/);
   assert.equal(m._sceneCondition("sleet"), "snow");

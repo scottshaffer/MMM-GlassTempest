@@ -14,7 +14,7 @@ Module.register("MMM-GlassTempest", {
     title: "Home Weather",
     units: "imperial",
     layout: "classic", // "classic" (icon card) | "window" (weather scene, glass temperature plate, trend graph)
-    windowScene: "current", // window layout picture: the "current" sky, or today's "forecast" by day
+    windowScene: "forecast", // window layout picture: the shown day's "forecast", or the "current" sky
     trendHours: 6, // window layout: hours of temperature history in the trend graph (1-24)
     debug: false, // log every data payload from the helper
 
@@ -1115,13 +1115,17 @@ Module.register("MMM-GlassTempest", {
     return map[cond] || "partly_cloudy";
   },
 
-  // The picture shows the weather right now: rain, snow or fog the station is measuring, then
-  // Tempest's own current conditions, then a solar/humidity guess. windowScene: "forecast" shows
-  // today's forecast during the day instead (the old behaviour).
+  // The picture follows the forecast for the day the card describes (today's by day, tomorrow's
+  // after sunset - the same day as the forecast text under it). Only without a forecast does it
+  // fall back to the current sky. windowScene: "current" shows the weather right now instead:
+  // rain, snow or fog the station is measuring, then the solar sensor's sky, then Tempest's.
   _windowScene(d, isDay) {
-    let cond = this._measuredCondition(d);
-    if (!cond && isDay && String(this.config.windowScene || "current").toLowerCase() === "forecast") {
-      cond = this.forecast && this.forecast[0] && this.forecast[0].cond;
+    let cond = null;
+    if (String(this.config.windowScene || "forecast").toLowerCase() !== "current") {
+      const fc = this._windowForecastDay(isDay);
+      cond = fc && fc.day && fc.day.cond;
+    } else {
+      cond = this._measuredCondition(d);
     }
     if (!cond) cond = this._currentCondition(d);
     return this._sceneCondition(cond);

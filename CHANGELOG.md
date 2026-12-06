@@ -9,6 +9,10 @@
   sunset), a readings row and forecast bars; tap for the 7-day popup.
 - The 7-day popup shows each day's prevailing wind direction and average speed (`showForecastWind`),
   shown with an arrow pointing the way the wind blows, worked out from WeatherFlow's hourly forecast; today's figure covers the hours still to come.
+- The window picture follows the forecast for the day the card shows (today's by day, tomorrow's
+  after sunset) instead of the current sky; `windowScene: "current"` restores the current-sky
+  behaviour. The lightning bolt in the thunderstorm pictures is now on the right, clear of the
+  temperature plate, so day and night storms no longer look like the rain pictures.
 - Removed the tree from all 14 scene pictures; the daytime thunderstorm picture is much brighter.
 - Lighter daytime rain picture with visible rain streaks, so it no longer reads as night.
 - Sunny vs overcast now comes from the station's solar sensor: the last 15 minutes of solar
