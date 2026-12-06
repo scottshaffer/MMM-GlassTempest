@@ -9,6 +9,7 @@
   sunset), a readings row and forecast bars; tap for the 7-day popup.
 - The 7-day popup shows each day's prevailing wind direction and average speed (`showForecastWind`),
   shown with an arrow pointing the way the wind blows, worked out from WeatherFlow's hourly forecast; today's figure covers the hours still to come.
+- Lighter daytime rain picture with visible rain streaks, so it no longer reads as night.
 - Sunny vs overcast now comes from the station's solar sensor: the last 15 minutes of solar
   radiation are compared with a clear-sky model for the sun's height (needs the sun above 12 degrees),
   so a solid overcast no longer shows as sunny when Tempest's model icon says clear. Rain, snow and
