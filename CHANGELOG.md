@@ -9,6 +9,10 @@
   sunset), a readings row and forecast bars; tap for the 7-day popup.
 - The 7-day popup shows each day's prevailing wind direction and average speed (`showForecastWind`),
   shown with an arrow pointing the way the wind blows, worked out from WeatherFlow's hourly forecast; today's figure covers the hours still to come.
+- Window layout: before sunrise the card (picture, text, chance of rain) shows today's forecast;
+  tomorrow's appears only after sunset in the evening. Previously any time the sun was down,
+  including 6:40 AM, showed tomorrow's. "Today" is also picked by date, so a forecast that is a
+  few minutes stale across midnight can't show yesterday's.
 - The window picture follows the forecast for the day the card shows (today's by day, tomorrow's
   after sunset) instead of the current sky; `windowScene: "current"` restores the current-sky
   behaviour. The lightning bolt in the thunderstorm pictures is now on the right, clear of the

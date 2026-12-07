@@ -487,11 +487,41 @@ test("window layout: windowScene \"current\" shows the sky now, not the forecast
   assert.match(text(m.getDom()), /scenes\/clear-day\.jpg/);
 });
 
+test("window layout: before sunrise the card still shows today's forecast, not tomorrow's", () => {
+  const { m } = setup({ layout: "window", dayMode: "night" }); // the sun is down, but it is early morning
+  const H = 3600000;
+  m.forecast = [
+    { date: new Date(Date.now() - 6 * H).toISOString(), high: 66, low: 57, phrase: "Sunny", cond: "clear", precip: 0 },
+    { date: new Date(Date.now() + 18 * H).toISOString(), high: 74, low: 58, phrase: "Rain Likely", cond: "rain", precip: 20 }
+  ];
+  m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 50, humidity: 80, condition: "clear", lightning_day: 0 } });
+  const html = text(m.getDom());
+  assert.match(html, /Today · Sunny/);
+  assert.match(html, /Rain 0%/);
+  assert.doesNotMatch(html, /Rain 20%|20% chance of rain/);
+  assert.match(html, /scenes\/clear-night\.jpg/);
+});
+
+test("window layout: a forecast that is stale across midnight still picks the right 'today'", () => {
+  const { m } = setup({ layout: "window", dayMode: "day" });
+  const H = 3600000;
+  m.forecast = [
+    { date: new Date(Date.now() - 30 * H).toISOString(), high: 60, low: 50, phrase: "Yesterday", cond: "cloud", precip: 80 },
+    { date: new Date(Date.now() - 6 * H).toISOString(), high: 66, low: 57, phrase: "Sunny", cond: "clear", precip: 0 },
+    { date: new Date(Date.now() + 18 * H).toISOString(), high: 74, low: 58, phrase: "Rain Likely", cond: "rain", precip: 20 }
+  ];
+  m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 60, humidity: 60, condition: "clear", lightning_day: 0 } });
+  const html = text(m.getDom());
+  assert.match(html, /Today · Sunny/);
+  assert.match(html, /Rain 0%/);
+});
+
 test("window layout: at night the picture and the text both show tomorrow's forecast", () => {
   const { m } = setup({ layout: "window", dayMode: "night" });
-  m.forecast = [
-    { date: new Date().toISOString(), high: 66, low: 57, phrase: "Rain Likely", cond: "rain", precip: 70 },
-    { date: new Date(Date.now() + 86400000).toISOString(), high: 74, low: 58, phrase: "Partly Cloudy", cond: "partly_cloudy", precip: 10 }
+  const H = 3600000;
+  m.forecast = [ // today began 14 hours ago, so it is evening
+    { date: new Date(Date.now() - 14 * H).toISOString(), high: 66, low: 57, phrase: "Rain Likely", cond: "rain", precip: 70 },
+    { date: new Date(Date.now() + 10 * H).toISOString(), high: 74, low: 58, phrase: "Partly Cloudy", cond: "partly_cloudy", precip: 10 }
   ];
   m.socketNotificationReceived("TEMPEST_DATA", { lastData: { tempf: 60, humidity: 80, condition: "clear", lightning_day: 0 } });
   const html = text(m.getDom());

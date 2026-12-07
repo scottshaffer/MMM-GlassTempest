@@ -1131,11 +1131,23 @@ Module.register("MMM-GlassTempest", {
     return this._sceneCondition(cond);
   },
 
-  // After sunset the useful forecast is tomorrow's.
-  _windowForecastDay(isDay) {
+  // Today's forecast until the evening, tomorrow's after sunset. Before sunrise it is still
+  // "today" (the sun being down is not enough: at 6:40 AM tomorrow's forecast would be wrong), so
+  // tomorrow is shown only when the sun is down AND it is past midday on the station's day. The
+  // station's day starts at each forecast item's date (its local midnight), which also keeps
+  // "today" right if the forecast is a little stale across midnight.
+  _windowForecastDay(isDay, now = Date.now()) {
     const days = this.forecast || [];
-    if (!isDay && days[1]) return { day: days[1], label: "Tomorrow" };
-    return days[0] ? { day: days[0], label: "Today" } : null;
+    if (!days.length) return null;
+    let today = 0;
+    days.forEach((day, i) => {
+      const start = Date.parse(day && day.date);
+      if (!Number.isNaN(start) && start <= now) today = i;
+    });
+    const start = Date.parse(days[today] && days[today].date);
+    const pastMidday = Number.isNaN(start) ? new Date(now).getHours() >= 12 : now >= start + 12 * 3600 * 1000;
+    if (!isDay && pastMidday && days[today + 1]) return { day: days[today + 1], label: "Tomorrow" };
+    return { day: days[today], label: "Today" };
   },
 
   _windowForecastText(day) {
