@@ -149,16 +149,34 @@ for example the clock above the weather:
 ### Animated icons (optional)
 
 By default the card uses static icons, which is what a Raspberry Pi gets. For animated
-[Lottie](https://airbnb.io/lottie/) icons on a more powerful machine:
+[Lottie](https://airbnb.io/lottie/) weather icons (classic layout, and the tiles in the 7-day
+popup) you need the icon files, which come from [MMM-AmbientWeather](https://github.com/hearter20176/MMM-AmbientWeather).
+You don't need to install that module, only borrow its `animations` folder:
 
 ```bash
+# 1. Download MMM-AmbientWeather somewhere temporary
+cd ~
+git clone --depth 1 https://github.com/hearter20176/MMM-AmbientWeather.git
+
+# 2. Copy its animations folder into this module, and install the player library
+cp -r ~/MMM-AmbientWeather/animations ~/MagicMirror/modules/MMM-GlassTempest/animations
 cd ~/MagicMirror/modules/MMM-GlassTempest
-npm install --omit=dev                                  # installs lottie-web
-cp -r ../MMM-AmbientWeather/animations ./animations     # the icon files from MMM-AmbientWeather
+npm install --omit=dev          # installs lottie-web
+
+# 3. Optional: delete the download
+rm -rf ~/MMM-AmbientWeather
 ```
 
-Then set `performanceProfile: "full"`. In Docker, run `npm install` inside the container:
-`docker exec -w /opt/magic_mirror/modules/MMM-GlassTempest mm npm install --omit=dev`.
+Without `git`, download the ZIP from the MMM-AmbientWeather page (Code, then Download ZIP), unzip it and
+copy its `animations` folder to `MMM-GlassTempest/animations`.
+
+Then restart MagicMirror. `performanceProfile: "auto"` already uses the animations in a desktop
+browser and keeps static icons on a Raspberry Pi; set `"full"` to force them on the Pi too.
+
+With Docker, `animations` goes in the module folder on the host (the one mounted into the container),
+and `npm install` runs inside the container, for example
+`docker exec -w /opt/magic_mirror/modules/MMM-GlassTempest mm npm install --omit=dev`
+(use your container's name).
 
 ## Options
 
