@@ -38,6 +38,12 @@ Module.register("MMM-GlassTempest", {
     pressureTrendThreshold: 0.01, // inHg delta for the fallback trend
     showForecast: true,
     showForecastPrecip: true, // chance of precipitation under each forecast day
+    forecastSource: "tempest", // "tempest" (WeatherFlow's forecast) or "nws" (US National Weather Service)
+    nwsRainPictureChance: 40, // nws: rain/snow/storm picture only at or above this % chance
+    nwsInterval: 30, // nws: minutes between forecast updates (10 or more)
+    nwsContact: "github.com/scottshaffer/MMM-GlassTempest", // nws asks for a contact in the request
+    latitude: null, // nws: your location; leave null to use the Tempest station's
+    longitude: null,
     forecastDays: 3, // 1-5 days on the card
     showForecastWind: true, // 7-day popup: prevailing wind direction and average speed for each day
     forecastPopup: true, // tap/click the forecast panel for the full 7-day forecast

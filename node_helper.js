@@ -24,6 +24,12 @@ const KM_TO_MI = 0.621371192;
 const ERROR_THROTTLE_MS = 5 * MINUTE;
 const FORECAST_TIMEOUT_MS = 15 * 1000;
 const MAX_FORECAST_DAYS = 7;
+const NWS_BASE = "https://api.weather.gov";
+const NWS_TIMEOUT_MS = 20 * 1000;
+const NWS_RETRY_MS = 5 * MINUTE;
+const NWS_STALE_MS = 6 * 60 * MINUTE; // older than this, fall back to the Tempest forecast
+const NWS_COMPASS = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5,
+  S: 180, SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
 const TREND_BUCKET_MS = 10 * MINUTE; // the trend graph gets one averaged point per bucket
 
 function num(v) {
@@ -50,6 +56,12 @@ module.exports = NodeHelper.create({
     this.connectionStarted = 0;
     this.lastObservationTime = 0;
     this.forecastInFlight = false;
+    this.nwsTimer = null;
+    this.nwsRetryTimer = null;
+    this.nwsInFlight = false;
+    this.nwsUrl = null; // the gridpoint forecast link NWS gave for our location
+    this.nwsUrlFor = null; // "lat,lon" that link belongs to
+    this.nws = null; // { days, at } - the last good National Weather Service forecast
     this.errorSentAt = {};
 
     this.obs = null; // latest live observation (normalised)
@@ -96,12 +108,17 @@ module.exports = NodeHelper.create({
     }
 
     // A browser reload re-initialises the front end: hand it what is already known.
-    if (this.forecast) {
+    if (this._activeForecast().length) {
       this.sendSocketNotification("TEMPEST_FORECAST", { forecast: this._forecastItems() });
     }
     this._emit();
 
     this._fetchForecast();
+    if (this._useNws()) {
+      this._fetchNws(); // needs a location: from the config, or from the first Tempest forecast
+      const every = Math.max(10 * MINUTE, (num(c.nwsInterval) || 30) * MINUTE);
+      this.nwsTimer = setInterval(() => this._fetchNws(), every);
+    }
     this._fetchHistory();
     const interval = Math.max(MINUTE, num(c.updateInterval) || 5 * MINUTE);
     this.forecastTimer = setInterval(() => {
@@ -118,6 +135,10 @@ module.exports = NodeHelper.create({
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     if (this.watchdogTimer) clearInterval(this.watchdogTimer);
     if (this.forecastTimer) clearInterval(this.forecastTimer);
+    if (this.nwsTimer) clearInterval(this.nwsTimer);
+    if (this.nwsRetryTimer) clearTimeout(this.nwsRetryTimer);
+    this.nwsTimer = null;
+    this.nwsRetryTimer = null;
     this.reconnectTimer = null;
     this.watchdogTimer = null;
     this.forecastTimer = null;
@@ -389,6 +410,183 @@ module.exports = NodeHelper.create({
     return pts;
   },
 
+  // ---- National Weather Service forecast (forecastSource: "nws") ---------------------------
+  //
+  // api.weather.gov is free and needs no key. Two calls: /points/{lat},{lon} names the forecast
+  // grid square (done once), then that square's forecast, a list of 12-hour periods (Today,
+  // Tonight, Thursday, ...). The periods are folded into the same one-per-day items the card
+  // already uses. The Tempest still supplies the live readings, sun times and, if NWS is down or
+  // out of date, the forecast too.
+
+  _useNws() {
+    return String((this.config && this.config.forecastSource) || "tempest").toLowerCase() === "nws";
+  },
+
+  // The forecast in use: NWS while it is fresh, otherwise the Tempest's.
+  _activeForecast() {
+    if (this._useNws() && this.nws && Date.now() - this.nws.at < NWS_STALE_MS) return this.nws.days;
+    return this.forecast || [];
+  },
+
+  _nwsLocation() {
+    const c = this.config || {};
+    const lat = num(c.latitude);
+    const lon = num(c.longitude);
+    if (lat !== null && lon !== null) return { lat, lon };
+    return this.location;
+  },
+
+  async _nwsGet(url) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), NWS_TIMEOUT_MS);
+    const contact = (this.config && this.config.nwsContact) || "github.com/scottshaffer/MMM-GlassTempest";
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        cache: "no-store",
+        headers: { "User-Agent": `MMM-GlassTempest (${contact})`, Accept: "application/geo+json" }
+      });
+      if (!res.ok) {
+        const err = new Error(`NWS returned HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return await res.json();
+    } finally {
+      clearTimeout(timeout);
+    }
+  },
+
+  async _fetchNws() {
+    if (this.nwsInFlight || !this._useNws()) return;
+    const loc = this._nwsLocation();
+    if (!loc) return; // the first Tempest forecast will bring the location and call us again
+    const generation = this.generation;
+    this.nwsInFlight = true;
+    try {
+      const key = `${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`;
+      if (!this.nwsUrl || this.nwsUrlFor !== key) {
+        const point = await this._nwsGet(`${NWS_BASE}/points/${key}`);
+        const link = point && point.properties && point.properties.forecast;
+        if (!link) throw new Error("NWS gave no forecast link for this location (US only)");
+        this.nwsUrl = link;
+        this.nwsUrlFor = key;
+      }
+      const body = await this._nwsGet(this.nwsUrl);
+      if (generation !== this.generation) return;
+      const periods = (body && body.properties ? body.properties : body || {}).periods;
+      const days = this._nwsDays(periods);
+      if (!days.length) throw new Error("NWS forecast had no usable periods");
+      this.nws = { days, at: Date.now() };
+      this.sendSocketNotification("TEMPEST_FORECAST", { forecast: this._forecastItems() });
+    } catch (err) {
+      if (generation !== this.generation) return;
+      if (err && err.status === 404) this.nwsUrl = null; // grid changed: ask /points again
+      Log.error(`[${this.name}] NWS forecast update failed: ${err && err.message}`);
+      if (this.nwsRetryTimer) clearTimeout(this.nwsRetryTimer);
+      this.nwsRetryTimer = setTimeout(() => this._fetchNws(), NWS_RETRY_MS);
+    } finally {
+      this.nwsInFlight = false;
+    }
+  },
+
+  // NWS 12-hour periods -> one item per calendar day (in the forecast's own timezone):
+  // high from the daytime period, low from the night period, wording, rain chance and wind from
+  // the daytime period (the night's when only the night is left, e.g. after 6 PM).
+  _nwsDays(periods) {
+    if (!Array.isArray(periods)) return [];
+    const byDate = new Map();
+    periods.forEach((p) => {
+      const start = typeof p.startTime === "string" ? p.startTime : "";
+      if (!/^\d{4}-\d{2}-\d{2}T/.test(start)) return;
+      const key = start.slice(0, 10);
+      if (!byDate.has(key)) byDate.set(key, { key, offset: start.slice(19) || "Z", day: null, night: null });
+      const slot = byDate.get(key);
+      if (p.isDaytime) {
+        if (!slot.day) slot.day = p;
+      } else if (!slot.night || Date.parse(start) > Date.parse(slot.night.startTime)) {
+        slot.night = p; // "Overnight" and "Tonight" can share a date: the later one is the low to come
+      }
+    });
+    const threshold = num(this.config && this.config.nwsRainPictureChance);
+    const tempF = (p) => {
+      const t = num(p && p.temperature);
+      if (t === null) return null;
+      return String(p.temperatureUnit || "F").toUpperCase() === "C" ? (t * 9) / 5 + 32 : t;
+    };
+    const days = [];
+    Array.from(byDate.values()).sort((a, b) => (a.key < b.key ? -1 : 1)).forEach((slot) => {
+      const lead = slot.day || slot.night;
+      const dayStart = Date.parse(`${slot.key}T00:00:00${slot.offset}`) / 1000;
+      if (!lead || Number.isNaN(dayStart)) return;
+      const pop = num(lead.probabilityOfPrecipitation && lead.probabilityOfPrecipitation.value);
+      const wind = this._nwsWind(lead.windSpeed, lead.windDirection);
+      days.push({
+        dayStart,
+        high: slot.day ? tempF(slot.day) : null,
+        low: slot.night ? tempF(slot.night) : null,
+        conditions: this._nwsTidy(lead.shortForecast),
+        cond: this._nwsCondition(lead.shortForecast, lead.detailedForecast, pop === null ? 0 : pop, threshold === null ? 40 : threshold),
+        precip: pop === null ? 0 : inRange(pop, 0, 100),
+        windAvgMph: wind.speed,
+        windDir: wind.dir
+      });
+    });
+    // After 6 PM there is no daytime period left for today: borrow the Tempest's high/low for it.
+    days.forEach((d) => {
+      const t = (this.forecast || []).find((x) => Math.abs(x.dayStart - d.dayStart) < 12 * 3600);
+      if (t) {
+        if (d.high === null) d.high = t.high;
+        if (d.low === null) d.low = t.low;
+      }
+    });
+    return days.slice(0, MAX_FORECAST_DAYS);
+  },
+
+  _nwsTidy(text) {
+    return `${text || ""}`.replace(/\b(And|Then|Of|With|Or)\b/g, (w) => w.toLowerCase()).trim();
+  },
+
+  // "5 to 10 mph" -> 7.5, "15 mph" -> 15 ; "NW" -> 315 degrees (where the wind blows from).
+  _nwsWind(speed, dir) {
+    const m = /(\d+)(?:\s*to\s*(\d+))?/i.exec(`${speed || ""}`);
+    const lo = m ? Number(m[1]) : null;
+    const hi = m && m[2] ? Number(m[2]) : lo;
+    const compass = NWS_COMPASS[`${dir || ""}`.trim().toUpperCase()];
+    return { speed: lo === null ? null : (lo + hi) / 2, dir: compass === undefined ? null : compass };
+  },
+
+  // Which of the 14 pictures fits an NWS forecast. Precipitation wording only counts when the
+  // chance of rain reaches `threshold` percent (default 40); below that the sky is what the
+  // picture shows, taken from the short forecast, else from the detailed one.
+  _nwsCondition(short, detailed, pop, threshold = 40) {
+    const s = `${short || ""}`.toLowerCase();
+    let precip = null;
+    if (/thunder|t-storm/.test(s)) precip = "thunderstorm";
+    else if (/sleet|freezing rain|wintry|ice pellets/.test(s)) precip = "sleet";
+    else if (/snow|flurr|blizzard/.test(s)) precip = "snow";
+    else if (/rain|shower|drizzle/.test(s)) precip = "rain";
+    if (precip && pop >= threshold) return precip;
+    if (/^(patchy |areas of |dense )?fog$/.test(s.trim())) return "fog";
+    return this._nwsSky(s) || this._nwsSky(`${detailed || ""}`.toLowerCase().split(/[.,]/)[0]) ||
+      this._nwsSky(`${detailed || ""}`.toLowerCase()) || "partly_cloudy";
+  },
+
+  // The first sky wording in a piece of text: "mostly cloudy" -> cloud, "partly sunny" -> partly.
+  _nwsSky(text) {
+    const rules = [
+      [/partly (cloudy|sunny)|mostly (sunny|clear)|increasing clouds|decreasing clouds|a few clouds/, "partly_cloudy"],
+      [/mostly cloudy|cloudy|overcast/, "cloud"],
+      [/sunny|clear/, "clear"]
+    ];
+    let best = null;
+    rules.forEach(([re, cond]) => {
+      const m = re.exec(text);
+      if (m && (best === null || m.index < best.index)) best = { index: m.index, cond };
+    });
+    return best && best.cond;
+  },
+
   // ---- Better Forecast REST ----------------------------------------------------------------
 
   _fetchForecast() {
@@ -464,6 +662,8 @@ module.exports = NodeHelper.create({
 
     this.sendSocketNotification("TEMPEST_FORECAST", { forecast: this._forecastItems() });
     this._emit();
+    // The Tempest response tells us where the station is; that is all NWS needs to be asked.
+    if (this._useNws() && !this.nws && !this.nwsInFlight) this._fetchNws();
   },
 
   _normalizeRest(cc) {
@@ -585,12 +785,12 @@ module.exports = NodeHelper.create({
     const conv = (f) => (f === null ? null : metric ? ((f - 32) * 5) / 9 : f);
     // All days held (up to MAX_FORECAST_DAYS): the card shows `forecastDays` of them and the
     // tap-to-open popup shows the full week.
-    return (this.forecast || []).map((d) => ({
+    return this._activeForecast().map((d) => ({
       date: new Date(d.dayStart * 1000).toISOString(),
       high: conv(d.high),
       low: conv(d.low),
       phrase: d.conditions,
-      cond: this._conditionFromIcon(d.icon),
+      cond: d.cond !== undefined ? d.cond : this._conditionFromIcon(d.icon),
       precip: d.precip,
       windDir: d.windDir === undefined ? null : d.windDir,
       windAvgMph: d.windAvgMph === undefined ? null : d.windAvgMph,

@@ -2,6 +2,12 @@
 
 ## [0.4.0]
 
+- New `forecastSource: "nws"`: take the forecast (high, low, wording, chance of rain, wind and the
+  window picture) from the US National Weather Service while the live readings stay on the Tempest.
+  Rain, storm and snow pictures need `nwsRainPictureChance` (default 40%). Falls back to WeatherFlow's
+  forecast when NWS is unreachable or over 6 hours old. Options: `nwsRainPictureChance`,
+  `nwsInterval`, `nwsContact`, `latitude`, `longitude`. The default stays `"tempest"`.
+
 - New `layout: "window"`: a picture of the day's weather through a window (7 conditions, day and night),
   the temperature on a liquid-glass plate with a live/offline dot, feels-like and chance of rain, and a
   temperature trend graph (`trendHours`, default 6) filled from the station's stored observations after

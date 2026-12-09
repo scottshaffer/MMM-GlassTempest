@@ -283,3 +283,162 @@ test("the trend is left out when the classic layout is used", () => {
   assert.equal(helper._buildPayload().tempTrend, undefined);
   assert.equal(helper.tempLog.length, 0);
 });
+
+// ---- NWS forecast source ----------------------------------------------------------------------
+
+const NWS_FIXTURE = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "nws-forecast.json"), "utf8"));
+
+function nwsHelper(config = {}) {
+  const ctx = makeHelper();
+  Object.assign(ctx.helper.config, { forecastSource: "nws", latitude: 30.045, longitude: -95.554 }, config);
+  return ctx;
+}
+
+test("NWS periods fold into one item per day with high, low, rain chance and wind", () => {
+  const { helper } = nwsHelper();
+  const days = helper._nwsDays(NWS_FIXTURE.properties.periods);
+  assert.equal(days.length, 7);
+  const [today, thu, fri, sat, sun] = days;
+  assert.deepEqual([today.high, today.low, today.precip, today.windAvgMph, today.windDir], [61, 42, 8, 2.5, 0]);
+  assert.equal(today.conditions, "Mostly Cloudy");
+  assert.equal(today.cond, "cloud");
+  assert.deepEqual([thu.high, thu.low, thu.cond], [66, 37, "clear"]);
+  assert.equal(fri.cond, "clear"); // the night's rain chance does not touch the day
+  assert.equal(sat.cond, "thunderstorm");
+  assert.equal(sat.precip, 59);
+  assert.equal(sat.conditions, "Showers and Thunderstorms Likely");
+  assert.equal(sun.cond, "thunderstorm");
+  assert.equal(sun.precip, 67);
+  assert.equal(today.dayStart, Date.parse("2026-12-09T00:00:00-06:00") / 1000);
+});
+
+test("NWS also accepts the flat form without a properties wrapper", async () => {
+  const { helper } = nwsHelper();
+  helper.nwsUrl = "https://api.weather.gov/x";
+  helper.nwsUrlFor = "30.0450,-95.5540";
+  const realFetch = global.fetch;
+  global.fetch = async () => ({ ok: true, status: 200, json: async () => NWS_FIXTURE.properties });
+  try {
+    await helper._fetchNws();
+  } finally {
+    global.fetch = realFetch;
+  }
+  assert.equal(helper.nws.days.length, 7);
+});
+
+test("rain wording only picks the rain picture at the configured chance", () => {
+  const { helper } = nwsHelper();
+  assert.equal(helper._nwsCondition("Slight Chance Rain Showers", "", 20), "partly_cloudy");
+  assert.equal(helper._nwsCondition("Chance Rain Showers", "Mostly cloudy.", 20), "cloud");
+  assert.equal(helper._nwsCondition("Rain Showers Likely", "", 60), "rain");
+  assert.equal(helper._nwsCondition("Rain Showers Likely", "", 40), "rain");
+  assert.equal(helper._nwsCondition("Rain Showers Likely", "", 39), "partly_cloudy");
+  assert.equal(helper._nwsCondition("Snow", "", 80), "snow");
+  assert.equal(helper._nwsCondition("Freezing Rain", "", 80), "sleet");
+  assert.equal(helper._nwsCondition("Patchy Fog", "", 0), "fog");
+  assert.equal(helper._nwsCondition("Sunny", "", 0), "clear");
+  assert.equal(helper._nwsCondition("Partly Sunny", "", 0), "partly_cloudy");
+  helper.config.nwsRainPictureChance = 20;
+  const days = helper._nwsDays([
+    { startTime: "2026-12-09T06:00:00-06:00", isDaytime: true, temperature: 60, probabilityOfPrecipitation: { value: 20 },
+      windSpeed: "5 mph", windDirection: "S", shortForecast: "Slight Chance Rain Showers", detailedForecast: "" }
+  ]);
+  assert.equal(days[0].cond, "rain");
+});
+
+test("NWS wind text is parsed to an average speed and a compass bearing", () => {
+  const { helper } = nwsHelper();
+  assert.deepEqual(helper._nwsWind("5 to 10 mph", "NW"), { speed: 7.5, dir: 315 });
+  assert.deepEqual(helper._nwsWind("15 mph", "SSE"), { speed: 15, dir: 157.5 });
+  assert.deepEqual(helper._nwsWind("", ""), { speed: null, dir: null });
+});
+
+test("a null rain chance counts as zero", () => {
+  const { helper } = nwsHelper();
+  const days = helper._nwsDays([
+    { startTime: "2026-12-09T06:00:00-06:00", isDaytime: true, temperature: 60, probabilityOfPrecipitation: { value: null },
+      windSpeed: "5 mph", windDirection: "S", shortForecast: "Sunny", detailedForecast: "" }
+  ]);
+  assert.equal(days[0].precip, 0);
+});
+
+test("after the day period has passed, today's high and low come from the Tempest", () => {
+  const { helper } = nwsHelper();
+  const dayStart = Date.parse("2026-12-09T00:00:00-06:00") / 1000;
+  helper.forecast = [{ dayStart, high: 64, low: 40, conditions: "x", icon: "clear-day" }];
+  const days = helper._nwsDays([
+    { startTime: "2026-12-09T18:00:00-06:00", isDaytime: false, temperature: 44, probabilityOfPrecipitation: { value: 5 },
+      windSpeed: "5 mph", windDirection: "N", shortForecast: "Mostly Clear", detailedForecast: "" }
+  ]);
+  assert.equal(days[0].high, 64);
+  assert.equal(days[0].low, 44); // NWS's own low wins
+});
+
+test("NWS days are converted for the card, with metric on request", () => {
+  const { helper } = nwsHelper();
+  helper.nws = { days: helper._nwsDays(NWS_FIXTURE.properties.periods), at: Date.now() };
+  let items = helper._forecastItems();
+  assert.equal(items[0].high, 61);
+  assert.equal(items[0].cond, "cloud");
+  assert.equal(items[0].phrase, "Mostly Cloudy");
+  helper.config.units = "metric";
+  items = helper._forecastItems();
+  assert.ok(Math.abs(items[0].high - 16.11) < 0.01);
+});
+
+test("the Tempest forecast is used when NWS is not selected, stale, or missing", () => {
+  const { helper } = nwsHelper();
+  const tempest = [{ dayStart: 1, high: 70, low: 50, conditions: "Clear", icon: "clear-day", precip: 0 }];
+  helper.forecast = tempest;
+  assert.equal(helper._activeForecast(), tempest); // NWS not fetched yet
+  helper.nws = { days: [{ dayStart: 2 }], at: Date.now() };
+  assert.equal(helper._activeForecast(), helper.nws.days);
+  helper.nws.at = Date.now() - 7 * 60 * MIN; // stale
+  assert.equal(helper._activeForecast(), tempest);
+  helper.nws.at = Date.now();
+  helper.config.forecastSource = "tempest";
+  assert.equal(helper._activeForecast(), tempest);
+});
+
+test("fetching NWS asks /points once, then the forecast, and sends the days", async () => {
+  const { helper, last } = nwsHelper({ nwsContact: "me@example.com" });
+  helper.generation = helper.generation || 0;
+  const urls = [];
+  const headers = [];
+  const realFetch = global.fetch;
+  global.fetch = async (url, opts) => {
+    urls.push(url);
+    headers.push(opts.headers["User-Agent"]);
+    const body = url.includes("/points/")
+      ? { properties: { forecast: "https://api.weather.gov/gridpoints/HGX/1,2/forecast" } }
+      : NWS_FIXTURE;
+    return { ok: true, status: 200, json: async () => body };
+  };
+  try {
+    await helper._fetchNws();
+    await helper._fetchNws();
+  } finally {
+    global.fetch = realFetch;
+  }
+  assert.equal(urls[0], "https://api.weather.gov/points/30.0450,-95.5540");
+  assert.equal(urls.filter((u) => u.includes("/points/")).length, 1);
+  assert.equal(urls.length, 3);
+  assert.match(headers[0], /me@example\.com/);
+  const sent = last("TEMPEST_FORECAST");
+  assert.equal(sent.p.forecast.length, 7);
+  assert.equal(sent.p.forecast[3].cond, "thunderstorm");
+});
+
+test("a failed NWS call keeps the Tempest forecast and schedules a retry", async () => {
+  const { helper } = nwsHelper();
+  const realFetch = global.fetch;
+  global.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
+  try {
+    await helper._fetchNws();
+  } finally {
+    global.fetch = realFetch;
+  }
+  assert.ok(!helper.nws || !helper.nws.days);
+  assert.ok(helper.nwsRetryTimer);
+  clearTimeout(helper.nwsRetryTimer);
+});

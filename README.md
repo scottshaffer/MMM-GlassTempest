@@ -191,6 +191,7 @@ Only the first three are required. The rest are listed with their defaults.
 | `trendHours` | `6` | Window layout: hours of temperature history in the trend graph (1 to 24) |
 | `units` | `"imperial"` | `"imperial"` (°F, mph, inHg, in) or `"metric"` (°C, km/h, hPa, mm) |
 | `dayMode` | `"none"` | `"auto"` (light from sunrise to sunset), `"day"`, `"night"`, or `"none"` (light only if a theme sets `body.mm-day`) |
+| `forecastSource` | `"tempest"` | `"tempest"` (WeatherFlow's forecast) or `"nws"` ([US National Weather Service](#us-forecast-from-the-national-weather-service)) |
 | `forecastDays` | `3` | Days on the card (1 to 5); the popup always shows 7 |
 | `forecastPopup` | `true` | Tap the forecast for the 7-day popup |
 | `showForecastWind` | `true` | Show each day's prevailing wind (direction it blows from, average speed) in the 7-day popup |
@@ -210,6 +211,10 @@ Only the first three are required. The rest are listed with their defaults.
 
 | Option | Default | Description |
 | :-- | :-- | :-- |
+| `nwsRainPictureChance` | `40` | `forecastSource: "nws"`: chance of rain (%) at which the window shows a rain, storm or snow picture |
+| `nwsInterval` | `30` | `forecastSource: "nws"`: minutes between NWS updates (10 or more) |
+| `nwsContact` | the GitHub page | `forecastSource: "nws"`: contact text sent in the User-Agent, as NWS asks; an email address is ideal |
+| `latitude` / `longitude` | station's | `forecastSource: "nws"`: location to forecast for; defaults to the station's own |
 | `updateInterval` | `300000` | Forecast and rain-today refresh (ms, minimum 60000) |
 | `offlineThreshold` | `300000` | Fade the card when no reading arrives for this long (ms) |
 | `observationTimeout` | `180000` | No reading for this long: reconnect (ms) |
@@ -229,6 +234,24 @@ Only the first three are required. The rest are listed with their defaults.
 | `debug` | `false` | Log every reading to the console |
 
 </details>
+
+## US forecast from the National Weather Service
+
+WeatherFlow's daily forecast can disagree with what the NWS forecasters say (for example showing a
+sunny picture on an overcast day). In the US you can take the forecast from
+[api.weather.gov](https://www.weather.gov/documentation/services-web-api) instead. It is free and needs no key:
+
+```js
+config: { /* ...your other options... */ forecastSource: "nws" }
+```
+
+- The live readings still come from your Tempest. Only the days (high, low, wording, chance of rain,
+  wind and the window picture) come from NWS, using the station's latitude and longitude.
+- The picture follows NWS's wording: "Mostly Cloudy" shows cloud, "Sunny" shows clear, and rain or
+  storm wording shows a rain or storm picture only when the chance of rain reaches
+  `nwsRainPictureChance` (40% by default), so "Slight Chance Showers" at 20% stays a sky picture.
+- If NWS can't be reached, or its data is more than 6 hours old, the card quietly falls back to WeatherFlow's forecast.
+- NWS covers the US only. Its data is public domain.
 
 ## How it works
 
@@ -253,6 +276,6 @@ re-announces an old strike.
 - This module was mostly re-written by Claude Opus
 - UI, lightning logic and Lottie handling: [MMM-AmbientWeather](https://github.com/hearter20176/MMM-AmbientWeather) by Harry Arter (MIT)
 - WeatherFlow connection design: [MMM-TempestWeather](https://github.com/dwburger/MMM-TempestWeather) by D.W. Burger (MIT)
-- Weather data: WeatherFlow Tempest. Use of their data is subject to WeatherFlow's terms.
+- Weather data: WeatherFlow Tempest (subject to WeatherFlow's terms) and, optionally, the US National Weather Service (public domain).
 
 MIT, see `LICENSE`.
