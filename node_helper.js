@@ -471,6 +471,7 @@ module.exports = NodeHelper.create({
         if (!link) throw new Error("NWS gave no forecast link for this location (US only)");
         this.nwsUrl = link;
         this.nwsUrlFor = key;
+        Log.info(`[${this.name}] NWS forecast grid for ${key}: ${link}`);
       }
       const body = await this._nwsGet(this.nwsUrl);
       if (generation !== this.generation) return;
@@ -478,11 +479,20 @@ module.exports = NodeHelper.create({
       const days = this._nwsDays(periods);
       if (!days.length) throw new Error("NWS forecast had no usable periods");
       this.nws = { days, at: Date.now() };
+      const first = new Date(days[0].dayStart * 1000).toISOString().slice(0, 10);
+      const lastDay = new Date(days[days.length - 1].dayStart * 1000).toISOString().slice(0, 10);
+      Log.info(
+        `[${this.name}] NWS forecast received: ${Array.isArray(periods) ? periods.length : 0} periods -> ` +
+        `${days.length} days (${first} to ${lastDay}) for ${key}.`
+      );
       this.sendSocketNotification("TEMPEST_FORECAST", { forecast: this._forecastItems() });
     } catch (err) {
       if (generation !== this.generation) return;
       if (err && err.status === 404) this.nwsUrl = null; // grid changed: ask /points again
-      Log.error(`[${this.name}] NWS forecast update failed: ${err && err.message}`);
+      Log.error(
+        `[${this.name}] NWS forecast update failed: ${err && err.message}. ` +
+        `Using the ${this.nws && Date.now() - this.nws.at < NWS_STALE_MS ? "last NWS data" : "Tempest forecast"}; retrying in ${NWS_RETRY_MS / MINUTE} minutes.`
+      );
       if (this.nwsRetryTimer) clearTimeout(this.nwsRetryTimer);
       this.nwsRetryTimer = setTimeout(() => this._fetchNws(), NWS_RETRY_MS);
     } finally {

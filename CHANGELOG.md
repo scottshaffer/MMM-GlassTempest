@@ -2,6 +2,7 @@
 
 ## [0.4.0]
 
+- The node helper logs each NWS fetch: periods and days received with their date range, the forecast grid on first lookup, and on failure why and which forecast is in use.
 - New `forecastSource: "nws"`: take the forecast (high, low, wording, chance of rain, wind and the
   window picture) from the US National Weather Service while the live readings stay on the Tempest.
   Rain, storm and snow pictures need `nwsRainPictureChance` (default 40%). Falls back to WeatherFlow's
