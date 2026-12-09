@@ -531,3 +531,13 @@ test("window layout: at night the picture and the text both show tomorrow's fore
   assert.equal(m._sceneCondition("sleet"), "snow");
   assert.equal(m._sceneCondition(undefined), "partly_cloudy");
 });
+
+test("the NWS options reach the node helper", () => {
+  const { sent } = setup({ forecastSource: "nws", latitude: 30.045102, longitude: -95.554174, nwsRainPictureChance: 30 });
+  const p = sent.find((x) => x.n === "TEMPEST_INIT").p;
+  assert.equal(p.forecastSource, "nws");
+  assert.equal(p.latitude, 30.045102);
+  assert.equal(p.longitude, -95.554174);
+  assert.equal(p.nwsRainPictureChance, 30);
+  assert.equal(p.nwsInterval, 30);
+});

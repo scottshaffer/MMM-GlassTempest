@@ -163,7 +163,13 @@ Module.register("MMM-GlassTempest", {
       watchdogInterval: this.config.watchdogInterval,
       maxReconnectDelay: this.config.maxReconnectDelay,
       trend: this._isWindowLayout(),
-      trendHours: this.config.trendHours
+      trendHours: this.config.trendHours,
+      forecastSource: this.config.forecastSource,
+      nwsRainPictureChance: this.config.nwsRainPictureChance,
+      nwsInterval: this.config.nwsInterval,
+      nwsContact: this.config.nwsContact,
+      latitude: this.config.latitude,
+      longitude: this.config.longitude
     });
 
     this.isDay = this._computeIsDay(new Date());
